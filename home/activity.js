@@ -1,7 +1,7 @@
 /* Classroom Home: activity log (parent contacts, student conferences, behavior notes) and accommodations. */
 const TYPES={parent:'Parent / guardian',student:'Student conference',behavior:'Behavior note'};
 const TSHORT={parent:'Parent',student:'Student',behavior:'Behavior'};
-const CONTACT=['Call','Text','Email','Meeting','In person','Note home'];
+const CONTACT=['Call','Zoom','Text','Email','Meeting','In person','Note home'];
 
 // ================= ACTIVITY =================
 function renderActivity(){

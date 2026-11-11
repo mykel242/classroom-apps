@@ -59,26 +59,11 @@ const absentOn=d=>new Set(Y.absent[d]||[]);
 
 // ---------- probe suggestions: goals whose current window has no measurement yet
 function slotNow(g,d){ const sc=IEP.schedule(g,I.data,calX(),add(d,1),d); return sc.slots.find(s=>s.start<=d&&s.end>=d)||null; }
+// probes added to each period (nothing is suggested automatically; add them in the period)
 function suggestions(d){
   if(_sug[d]) return _sug[d];
-  const out={}, used=new Set(), away=absentOn(d), t0=today();
-  // goals already planned for another day that hasn't passed aren't suggested again (a missed plan from a past day is)
-  Object.keys(Y.periods).forEach(k=>{const dd=k.split('|')[0]; if(dd!==d&&dd>=t0) (Y.periods[k].probes||[]).forEach(id=>{if(!recorded(id,dd)) used.add(id);});});
-  if(dayType(d)==='off'){ return _sug[d]=out; }
-  periodsOn(d).filter(q=>q.cls).forEach(q=>{
-    const r=perRec(q.key), skip=new Set(r.skip||[]);
-    const kept=(r.probes||[]).filter(id=>I.goals[id]); kept.forEach(id=>used.add(id));
-    const cand=Object.values(I.goals).filter(g=>g.status==='active'&&classOf(g.sid)===q.cls&&!away.has(g.sid)&&!used.has(g.id)&&!skip.has(g.id)&&(!q.subj||!goalSubj(g)||goalSubj(g)===q.subj))
-      .map(g=>{const s=slotNow(g,d); if(!s||s.filled) return null; const len=Math.max(1,diff(s.start,s.end)); return {g,s,urg:diff(s.start,d)/len-(goalSubj(g)?0:0.2)};}).filter(Boolean);
-    // groups become one unit
-    const units=[], seen=new Set();
-    cand.forEach(c=>{ if(seen.has(c.g.id)) return; const gr=groupOf(c.g.id);
-      if(gr){ const mem=cand.filter(x=>gr.goals.includes(x.g.id)); mem.forEach(x=>seen.add(x.g.id)); units.push({group:gr,items:mem,urg:Math.max(...mem.map(x=>x.urg))+0.25+mem.length*0.05}); }
-      else { seen.add(c.g.id); units.push({items:[c],urg:c.urg}); } });
-    units.sort((a,b)=>b.urg-a.urg);
-    const pick=units.slice(0,2); pick.forEach(u=>u.items.forEach(x=>used.add(x.g.id)));
-    out[q.key]={kept,sug:pick};
-  });
+  const out={};
+  periodsOn(d).filter(q=>q.cls).forEach(q=>{ out[q.key]={kept:(perRec(q.key).probes||[]).filter(id=>I.goals[id]),sug:[]}; });
   return _sug[d]=out;
 }
 
@@ -95,7 +80,7 @@ function renderWeek(){
   const mon=monday(sel), t=today();
   const cells=[0,1,2,3,4].map(i=>{const d=add(mon,i), ty=dayType(d), s=ty==='off'?null:suggestions(d);
     const n=s?Object.values(s).reduce((a,x)=>a+x.kept.length+x.sug.reduce((b,u)=>b+u.items.length,0),0):0;
-    return `<button type="button" class="wd${d===t?' today':''}${ty==='off'?' off':''}" data-d="${d}" aria-pressed="${d===sel}"><small>${esc(wkday(d))}</small><b>${parse(d).getDate()}</b><i>${ty==='off'?'No school':ty==='remote'?'Remote':n?plural(n,'probe'):''}</i></button>`;}).join('');
+    return `<button type="button" class="wd${d===t?' today':''}${ty==='off'?' off':''}" data-d="${d}" aria-pressed="${d===sel}"><small>${esc(wkday(d))}</small><b>${parse(d).getDate()}</b><i>${ty==='off'?'No school':ty==='remote'?'Remote':ty==='half'?'Half day':n?plural(n,'probe'):''}</i></button>`;}).join('');
   $('week').innerHTML=`<button type="button" class="nav" id="wPrev" aria-label="Previous week">‹</button>${cells}<button type="button" class="nav" id="wNext" aria-label="Next week">›</button><button type="button" class="iconbtn" id="menuBtn" aria-label="More">⋯</button>`;
 }
 $('week').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return;
@@ -107,7 +92,7 @@ function renderDay(){
   const nowM=d===t&&ty!=='off'?new Date().getHours()*60+new Date().getMinutes():-1; let nowDrawn=false;
   const nowLine=txt=>`<div class="nowline"><span>Now ${esc(hm(String(Math.floor(nowM/60)).padStart(2,'0')+':'+String(nowM%60).padStart(2,'0')))} · ${esc(txt)}</span></div>`;
   let h=`<div class="dayh"><h1>${d===t?'Today · ':''}${esc(dayName(d))}</h1>
-    ${isWeekend(d)?'':`<div class="seg" id="dType">${[['school','School'],['remote','Remote'],['off','No school']].map(([k,l])=>`<button type="button" data-ty="${k}" aria-pressed="${ty===k}">${l}</button>`).join('')}</div>`}
+    ${isWeekend(d)?'':`<div class="seg" id="dType">${[['school','School'],['half','Half day'],['remote','Remote'],['off','No school']].map(([k,l])=>`<button type="button" data-ty="${k}" aria-pressed="${ty===k}">${l}</button>`).join('')}</div>`}
     ${d!==t?'<button class="ghost" id="goToday" style="min-height:38px">Today</button>':''}<button class="ghost" id="print" style="min-height:38px">Print</button></div>`;
   if(ty==='off'){ h+=`<div class="card off-card">${isWeekend(d)?'Weekend':'No school'}${(Y.days[d]||{}).note?' · '+esc(Y.days[d].note):''}</div>`; }
   else if(!per.length){ h+=`<div class="card"><b>No bell schedule yet.</b><span class="meta">Add your periods in <a class="lnk" href="../setup/">Classroom setup → Calendar</a> to plan each period here.</span></div>`; }
@@ -123,7 +108,7 @@ function renderDay(){
     const chips=s.kept.map(id=>{const g=I.goals[id]; return `<span class="chip ${recorded(id,d)?'done':'keep'}">${recorded(id,d)?'✓ ':''}${lab(g)}</span>`;})
       .concat(s.sug.map(u=>`<span class="chip sug">${u.group?esc(u.group.name)+' · '+u.items.length:lab(u.items[0].g)}</span>`));
     h+=`<button type="button" class="per${isNow?' now':''}" data-k="${esc(q.key)}"><span class="tm">${esc(hm(q.p.start))}<small>${esc(q.p.name)}</small></span><span class="bd">
-      <span class="ttl"><b>${esc(q.label)}</b>${ty==='remote'?'<span>remote</span>':''}</span>
+      <span class="ttl"><b>${esc(q.label)}</b>${ty==='remote'?'<span>remote</span>':ty==='half'?'<span>half day</span>':''}</span>
       <span class="les${les?'':' none'}">${les?esc(les.title):'Plan lesson…'}${les&&les.files&&les.files.length?` <span class="chip">📎 ${les.files.length}</span>`:''}${r.continued?' <span class="chip cont">continued</span>':''}${r.did?' <span class="chip done">✓ notes</span>':''}</span>
       ${chips.length||laps?`<span class="row">${chips.join('')}${laps?`<span class="chip">${plural(laps,'lap')}</span>`:''}</span>`:''}</span></button>`;
   });
@@ -134,14 +119,14 @@ function renderDay(){
   h+=`<div class="tiles">
     <button type="button" class="tile" id="tAbs"><b>${away.size}</b><span>absent</span></button>
     <button type="button" class="tile" id="tTodo"><b>${todos.length}</b><span>to-dos</span></button>
-    <button type="button" class="tile ${fus.some(e=>e.fu.date<d)?'alert':''}" id="tFu"><b>${fus.length}</b><span>follow-ups</span></button>
+    <button type="button" class="tile ${fus.some(e=>e.fu.date<d)?'alert':''}" id="tFu"><b>${A.entries.filter(e=>e.type==='parent'&&e.date===d).length}</b><span>parent contacts${fus.length?' · '+plural(fus.length,'follow-up')+' due':''}</span></button>
     <button type="button" class="tile" id="tNote"><b>${note?'✎':'+'}</b><span>${note?esc(note.slice(0,40)):'day notes'}</span></button></div>`;
   $('view').innerHTML=h;
   const dt=$('dType'); if(dt) dt.addEventListener('click',e=>{const b=e.target.closest('[data-ty]'); if(!b) return; Y=loadY(); if(b.dataset.ty==='school') delete Y.days[d]; else Y.days[d]=Object.assign({},Y.days[d]||{},{type:b.dataset.ty}); saveY(); render();});
   const gt=$('goToday'); if(gt) gt.addEventListener('click',()=>{sel=today(); while(isWeekend(sel)) sel=add(sel,1); render();});
   $('print').addEventListener('click',()=>printDay(d));
   $('tAbs').addEventListener('click',()=>absentSheet(d)); $('tTodo').addEventListener('click',()=>todoSheet(d));
-  $('tFu').addEventListener('click',()=>fuSheet(d)); $('tNote').addEventListener('click',()=>noteSheet(d));
+  $('tFu').addEventListener('click',()=>contactsSheet(d)); $('tNote').addEventListener('click',()=>noteSheet(d));
   $('view').querySelectorAll('.per[data-k]').forEach(b=>b.addEventListener('click',()=>periodSheet(b.dataset.k)));
 }
 
@@ -196,21 +181,27 @@ function periodSheet(key){
     drawLes();
     el.querySelector('#lesList').addEventListener('change',e=>{if(e.target.name!=='les') return; choice=e.target.value; drawLes();
       if(choice&&choice!=='__new'&&prev&&choice===prev.id) el.querySelector('#cont').checked=true; });
-    const drawProbes=()=>{ const rr=Y.periods[key]||r, ss=suggestions(d)[key]||{kept:[],sug:[]};
-      const row=(g,kind)=>`<div class="pr"><span class="t"><b>${esc(nameAny(g.sid))}</b> ${esc(goalShort(g,70))}<small>${esc(IEP.critText(g.criteria||{}))}${recorded(g.id,d)?' · ✓ recorded today':''}</small></span>${kind==='keep'?`<button class="ghost" data-rm="${esc(g.id)}">Remove</button>`:''}</div>`;
-      let ph=ss.kept.length?`<div class="meta">Planned</div>`+ss.kept.map(id=>row(I.goals[id],'keep')).join(''):'';
-      ss.sug.forEach(u=>{ph+=`<div class="pr" style="border-top:1px dashed var(--line)"><span class="t"><b>${u.group?esc(u.group.name)+' (group)':'Suggested'}</b><small>${u.items.map(x=>esc(nameAny(x.g.sid))+' · '+esc(goalShort(x.g,50))+' · due by '+esc(short(x.s.end))).join('<br>')}</small></span>
-        <button class="primary" data-keep="${esc(u.items.map(x=>x.g.id).join(','))}">Plan</button><button class="ghost" data-skip="${esc(u.items.map(x=>x.g.id).join(','))}">Skip</button></div>`;});
-      if(!ph) ph='<div class="meta">Nothing due for this class and subject right now.</div>';
+    let picking=false;
+    const drawProbes=()=>{ const ss=suggestions(d)[key]||{kept:[]};
+      const row=g=>`<div class="pr"><span class="t"><b>${esc(nameAny(g.sid))}</b> ${esc(goalShort(g,70))}<small>${esc(IEP.critText(g.criteria||{}))}${recorded(g.id,d)?' · ✓ recorded today':''}</small></span><button class="ghost" data-rm="${esc(g.id)}">Remove</button></div>`;
+      let ph=ss.kept.map(id=>row(I.goals[id])).join('')||'<div class="meta">No probes planned for this period.</div>';
       if(ss.kept.length) ph+=`<div class="bar" style="margin-top:6px"><button class="primary" id="rec">Record scores</button><button class="ghost" id="pPrint">Print probes</button></div>`;
+      if(!picking) ph+=`<button class="ghost" id="addPr" style="align-self:flex-start;min-height:38px;margin-top:6px">+ Add a probe</button>`;
+      else { // this class's active goals, this subject first, with when each was last measured
+        const kept=new Set(ss.kept), gs=Object.values(I.goals).filter(g=>g.status==='active'&&classOf(g.sid)===q.cls&&!kept.has(g.id))
+          .sort((a,b)=>((goalSubj(a)===q.subj)?0:1)-((goalSubj(b)===q.subj)?0:1)||nameAny(a.sid).localeCompare(nameAny(b.sid)));
+        const last=g=>{const p=I.data.filter(x=>x.goal===g.id).sort((x,y)=>x.date<y.date?1:-1)[0]; return p?'last '+short(p.date)+' · '+p.pct+'%':'not measured yet';};
+        ph+=`<div class="meta" style="margin-top:8px">Add a probe · ${esc((D.classes[q.cls]||{}).name||'')}</div>`+(gs.map(g=>`<div class="pr"><span class="t"><b>${esc(nameAny(g.sid))}</b> ${esc(goalShort(g,70))}<small>${esc(last(g))}</small></span><button class="primary" data-keep="${esc(g.id)}">Add</button></div>`).join('')||'<div class="meta">No other active goals for this class.</div>')
+          +`<button class="plain" id="donePick" style="align-self:flex-start">Done adding</button>`; }
       el.querySelector('#probes').innerHTML=ph;
       const rc=el.querySelector('#rec'); if(rc) rc.addEventListener('click',()=>{save(); measureSheet(ss.kept.map(id=>I.goals[id]),d,()=>periodSheet(key));});
       const pp=el.querySelector('#pPrint'); if(pp) pp.addEventListener('click',()=>{save(); printProbes(d,ss.kept.map(id=>I.goals[id]),q);});
+      const ap=el.querySelector('#addPr'); if(ap) ap.addEventListener('click',()=>{picking=true; drawProbes();});
+      const dp=el.querySelector('#donePick'); if(dp) dp.addEventListener('click',()=>{picking=false; drawProbes();});
     };
     const editP=fn=>{Y=loadY(); const p=Object.assign({probes:[],skip:[]},Y.periods[key]||{}); fn(p); p.updated=Date.now(); Y.periods[key]=p; saveY(); drawProbes();};
-    el.querySelector('#probes').addEventListener('click',e=>{const k=e.target.closest('[data-keep]'), sk=e.target.closest('[data-skip]'), rm=e.target.closest('[data-rm]');
-      if(k) editP(p=>{k.dataset.keep.split(',').forEach(id=>{if(!p.probes.includes(id)) p.probes.push(id);});});
-      if(sk) editP(p=>{sk.dataset.skip.split(',').forEach(id=>{if(!p.skip.includes(id)) p.skip.push(id);});});
+    el.querySelector('#probes').addEventListener('click',e=>{const k=e.target.closest('[data-keep]'), rm=e.target.closest('[data-rm]');
+      if(k) editP(p=>{if(!p.probes.includes(k.dataset.keep)) p.probes.push(k.dataset.keep);});
       if(rm) editP(p=>{p.probes=p.probes.filter(id=>id!==rm.dataset.rm);});});
     drawProbes();
     const cleanFiles=()=>files.map(f=>({name:(f.name||'').trim().slice(0,100),url:(f.url||'').trim()})).filter(f=>f.url||f.name);
@@ -291,6 +282,55 @@ function noteSheet(d){
     <div class="sticky-actions"><button class="primary" id="nDone">Done</button></div>`,
   el=>{el.querySelector('#nDone').addEventListener('click',()=>{Y=loadY(); const v=el.querySelector('#nT').value.trim(); if(v) Y.notes[d]=v; else delete Y.notes[d];
       const o=el.querySelector('#nOff'); if(o&&Y.days[d]) Y.days[d].note=o.value.trim(); saveY(); closeSheet(); render();});});
+}
+
+// ---------- parent contacts: today's log, follow-ups due, and a fast form for back-to-back conferences
+// (saved in the same format as Home's activity log: type 'parent', method, with, summary, outcome, fu)
+const METHODS=['Zoom','Call','In person','Text','Email','Meeting','Note home'];
+function contactsSheet(d){
+  const draw=el=>{ A=loadJ(AK,{}); A.entries=Array.isArray(A.entries)?A.entries:[];
+    const todays=A.entries.filter(e=>e.type==='parent'&&e.date===d).sort((a,b)=>(a.time||'')<(b.time||'')?-1:1);
+    const due=A.entries.filter(e=>e.fu&&e.fu.date&&!e.fu.done&&e.fu.date<=d);
+    el.querySelector('#cList').innerHTML=(todays.map(e=>`<button type="button" class="pr" data-e="${esc(e.id)}" style="width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);color:var(--fg);min-height:0;font-weight:400"><span class="t"><b>${esc((e.sids||[]).map(nameAny).join(', '))}</b>${e.with?' · '+esc(e.with):''} <small>${esc([e.time?hm(e.time):'',e.method].filter(Boolean).join(' · '))}${e.summary?' — '+esc(e.summary.slice(0,90)):''}</small></span></button>`).join('')||'<div class="meta" style="padding:6px">No contacts logged for this day.</div>')
+      +(due.length?'<div class="meta" style="margin-top:8px">Follow-ups due</div>'+due.map(e=>`<label class="todo"><input type="checkbox" data-fu="${esc(e.id)}"><span>${esc(e.fu.text||'Follow up')}<br><small>${esc((e.sids||[]).map(nameAny).join(', '))} · from ${esc(short(e.date))}</small></span></label>`).join(''):''); };
+  openSheet(`<h2>Parent contacts · ${esc(short(d))}</h2>
+    <button class="primary" id="cNew" style="margin:0 6px">+ Log a contact</button><div id="cList"></div>
+    <div class="sticky-actions"><button class="ghost" id="cDone">Done</button></div>`,
+  el=>{draw(el);
+    el.querySelector('#cNew').addEventListener('click',()=>contactForm(d,null,{}));
+    el.querySelector('#cDone').addEventListener('click',()=>{closeSheet(); render();});
+    el.querySelector('#cList').addEventListener('click',e=>{const b=e.target.closest('[data-e]'); if(b){ A=loadJ(AK,{}); contactForm(d,(A.entries||[]).find(x=>x.id===b.dataset.e),{}); }});
+    el.querySelector('#cList').addEventListener('change',e=>{const c=e.target.closest('[data-fu]'); if(!c||!c.checked) return; A=loadJ(AK,{}); const x=(A.entries||[]).find(v=>v.id===c.dataset.fu); if(x&&x.fu){x.fu.done=true; x.fu.doneDate=d; x.updated=Date.now(); saveA(); toast('Follow-up done');} draw(el);});});
+}
+function contactForm(d,en,keep){
+  const isNew=!en, now=new Date(), nowT=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  const e=en?JSON.parse(JSON.stringify(en)):{id:uid('a'),type:'parent',method:keep.method||'Zoom',with:'',sids:[],date:d,time:d===today()?nowT:'',summary:'',outcome:'',fu:null};
+  const sel=new Set(e.sids), fu=e.fu||{date:'',text:''};
+  openSheet(`<h2>${isNew?'Log a contact':'Edit contact'}</h2>
+    ${Object.keys(D.classes).map(c=>`<div class="field"><span class="lbl">${esc(D.classes[c].name)}</span><div class="studs" data-c="${esc(c)}">${(D.classes[c].students||[]).map(st=>`<button type="button" data-s="${esc(st.id)}" aria-pressed="${sel.has(st.id)}">${esc(st.name)}</button>`).join('')}</div></div>`).join('')}
+    <div class="field"><span class="lbl">How</span><div class="seg" id="cMeth" style="flex-wrap:wrap">${METHODS.map(m=>`<button type="button" data-m="${m}" aria-pressed="${e.method===m}">${m}</button>`).join('')}</div></div>
+    <div class="bar"><input type="text" id="cWith" class="grow" placeholder="With (Mom, Dad, grandmother…)" value="${esc(e.with||'')}"><input type="time" id="cTime" value="${esc(e.time||'')}" aria-label="Time"></div>
+    <div class="field"><span class="lbl">What was discussed</span><textarea id="cSum" style="min-height:110px" placeholder="Progress, concerns, questions from the family">${esc(e.summary||'')}</textarea></div>
+    <div class="field"><span class="lbl">Next steps (optional)</span><textarea id="cOut" style="min-height:60px">${esc(e.outcome||'')}</textarea></div>
+    <div class="field"><span class="lbl">Follow-up reminder (optional)</span><div class="bar"><input type="date" id="cFd" value="${esc(fu.date||'')}" style="width:170px"><input type="text" id="cFt" class="grow" placeholder="e.g. Send work samples" value="${esc(fu.text||'')}"></div></div>
+    <div class="note bad" id="cErr" hidden></div>
+    ${isNew?'':'<button class="plain" id="cDel" style="color:var(--not);align-self:flex-start">Delete this contact…</button>'}
+    <div class="sticky-actions"><button class="ghost" id="cCancel">Cancel</button>${isNew?'<button class="ghost" id="cNext">Save &amp; next</button>':''}<button class="primary" id="cSave">Save</button></div>`,
+  el=>{ el.querySelectorAll('.studs').forEach(b=>b.addEventListener('click',ev=>{const x=ev.target.closest('[data-s]'); if(!x) return; if(sel.has(x.dataset.s)) sel.delete(x.dataset.s); else sel.add(x.dataset.s); x.setAttribute('aria-pressed',sel.has(x.dataset.s));}));
+    el.querySelector('#cMeth').addEventListener('click',ev=>{const b=ev.target.closest('[data-m]'); if(!b) return; e.method=b.dataset.m; el.querySelectorAll('#cMeth button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===e.method));});
+    const store=()=>{ const err=m=>{const x=el.querySelector('#cErr'); x.textContent=m; x.hidden=false; return false;};
+      e.sids=[...sel]; e.with=el.querySelector('#cWith').value.trim(); e.time=el.querySelector('#cTime').value; e.summary=el.querySelector('#cSum').value.trim(); e.outcome=el.querySelector('#cOut').value.trim();
+      const fd=el.querySelector('#cFd').value, ft=el.querySelector('#cFt').value.trim();
+      if(!e.sids.length) return err('Pick the student.');
+      if(!e.summary) return err('Add what was discussed (a few words is fine).');
+      if(ft&&!fd) return err('Pick a date for the follow-up.');
+      e.fu=fd?{date:fd,text:ft,done:false}:null; e.cls=classOf(e.sids[0])||e.cls; e.updated=Date.now();
+      A=loadJ(AK,{}); A.entries=Array.isArray(A.entries)?A.entries:[]; const i=A.entries.findIndex(x=>x.id===e.id); if(i<0) A.entries.push(e); else A.entries[i]=e; saveA(); return true; };
+    el.querySelector('#cSave').addEventListener('click',()=>{ if(store()){ toast('Saved'); contactsSheet(d);} });
+    const nx=el.querySelector('#cNext'); if(nx) nx.addEventListener('click',()=>{ if(store()){ toast('Saved — next conference'); contactForm(d,null,{method:e.method}); } });
+    el.querySelector('#cCancel').addEventListener('click',()=>contactsSheet(d));
+    const dl=el.querySelector('#cDel'); if(dl) dl.addEventListener('click',()=>confirmTap(dl,'Tap again to delete',()=>{A=loadJ(AK,{}); A.entries=(A.entries||[]).filter(x=>x.id!==e.id); saveA(); toast('Deleted'); contactsSheet(d);}));
+  });
 }
 
 // ---------- print: the day on one page, then each planned probe with trial boxes
