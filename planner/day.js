@@ -94,6 +94,10 @@ function renderDay(){
   let h=`<div class="dayh"><h1>${d===t?'Today · ':''}${esc(dayName(d))}</h1>
     ${isWeekend(d)?'':`<div class="seg" id="dType">${[['school','School'],['half','Half day'],['remote','Remote'],['off','No school']].map(([k,l])=>`<button type="button" data-ty="${k}" aria-pressed="${ty===k}">${l}</button>`).join('')}</div>`}
     ${d!==t?'<button class="ghost" id="goToday" style="min-height:38px">Today</button>':''}<button class="ghost" id="print" style="min-height:38px">Print</button></div>`;
+  // IEP annual reviews due within 30 days, or overdue (counted from today)
+  { const t0=today(), soon=[]; Object.keys(I.profiles||{}).forEach(sid=>{const r=I.profiles[sid].reviewDate; if(!r||!classOf(sid)) return; const n=diff(t0,r); if(n<=30) soon.push({sid,r,n});});
+    soon.sort((a,b)=>a.n-b.n);
+    if(soon.length) h+=`<a class="card iepwarn${soon.some(x=>x.n<=7)?' urgent':''}" href="../probes/"><b>IEP annual review${soon.length>1?'s':''}</b><span>${soon.map(x=>`${esc(nameAny(x.sid))} ${x.n<0?'<em>overdue '+(-x.n)+'d</em>':x.n===0?'<em>today</em>':x.n<=7?'<em>in '+x.n+'d</em>':'in '+x.n+'d'} (${esc(short(x.r))})`).join(' · ')}</span></a>`; }
   if(ty==='off'){ h+=`<div class="card off-card">${isWeekend(d)?'Weekend':'No school'}${(Y.days[d]||{}).note?' · '+esc(Y.days[d].note):''}</div>`; }
   else if(!per.length){ h+=`<div class="card"><b>No bell schedule yet.</b><span class="meta">Add your periods in <a class="lnk" href="../setup/">Classroom setup → Calendar</a> to plan each period here.</span></div>`; }
   else per.forEach((q,i)=>{

@@ -25,7 +25,7 @@
   addEventListener('unhandledrejection',e=>showErr((e.reason&&(e.reason.message||e.reason.name))||'unknown error'));
   // bottom bar shared by every part of the app
   const here=location.pathname.split('/').filter(Boolean).slice(-1)[0]||'';
-  const NAV=[['planner','Planner','🗓'],['lap','Laps','✓'],['home','Students','👥'],['setup','Setup','⚙']];
+  const NAV=[['planner','Planner','🗓'],['probes','Probes','🎯'],['lap','Laps','✓'],['home','Students','👥'],['setup','Setup','⚙']];
   const nav=document.createElement('nav'); nav.className='appnav'; nav.setAttribute('aria-label','Sections');
   nav.innerHTML=NAV.map(([k,l,i])=>`<a href="${root}${k}/" ${location.pathname.indexOf('/'+k+'/')>=0?'aria-current="page"':''}><span>${i}</span>${l}</a>`).join('')+'<button type="button" id="navBackup"><span>⇪</span><em>Backup</em></button>';
   document.body.appendChild(nav); document.body.classList.add('has-nav');
