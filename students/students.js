@@ -35,9 +35,11 @@
   $('edWrap').addEventListener('click',e=>{if(e.target===$('edWrap')) close();});
   $('edSave').addEventListener('click',()=>{
     const v={code:$('edCode').value,name:$('edName').value,cls:$('edCls').value};
-    const r=editing?People.update(editing.id,v):People.add(v);
+    const was=editing, r=was?People.update(was.id,v):People.add(v);
     if(r.error){$('edErr').textContent=r.error; return;}
-    close(); cls=v.cls; render(); toast(editing?'Saved':'Added '+r.student.code); Sync.run();
+    const to=(People.classes().find(c=>c.key===v.cls)||{}).name||v.cls;
+    close(); cls=v.cls; render();
+    toast(!was?'Added '+r.student.code:(was.cls!==v.cls?'Moved '+r.student.code+' to '+to:'Saved')); Sync.run();
   });
   $('edCode').addEventListener('keydown',e=>{if(e.key==='Enter') $('edSave').click();});
   $('edDel').addEventListener('click',()=>{
