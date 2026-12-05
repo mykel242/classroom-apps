@@ -10,7 +10,9 @@
 <link rel="stylesheet" href="../shared/classroom.css">
 <style>
 /* Layout: back link, title, three tabs; each tab is one task */
-.tabs{align-self:flex-start}
+.tabs{align-self:stretch;overflow-x:auto;max-width:100%;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+@media (max-width:600px){.tabs button{padding:0 12px;flex:none}}
 .tabs button{min-height:44px;padding:0 18px}
 .pills{display:flex;gap:6px;flex-wrap:wrap}
 .pills button{min-height:44px;padding:0 16px;background:var(--card);border:1.5px solid var(--line);color:var(--fg)}
@@ -65,7 +67,7 @@ input[type=time]{font:500 17px var(--sans);padding:9px 10px;border:1.5px solid v
 </head>
 <body>
 <main>
-  <div class="bar"><a class="btn plain" href="../lap/" style="padding:0 4px">‹ Lap Tracker</a><a class="btn plain" href="../home/" style="padding:0 4px">Home</a><span class="grow"></span><span class="saved" id="saved"></span></div>
+  <div class="bar"><a class="btn plain" href="../more/" style="padding:0 4px">‹ More</a><span class="grow"></span><span class="saved" id="saved"></span></div>
   <h1>Classroom setup</h1>
   <div class="seg tabs" id="tabs">
     <button type="button" data-t="classes" aria-pressed="true">Classes</button>
@@ -90,6 +92,7 @@ input[type=time]{font:500 17px var(--sans);padding:9px 10px;border:1.5px solid v
       </div>
 
       <div class="sub" style="margin-top:6px"><h2>Students</h2><span class="count" id="count"></span></div>
+      <p class="hint" style="margin:0">Codes and quick edits are on the <a class="lnk" href="../students/">Students</a> tab.</p>
       <div class="addrow">
         <input id="newStu" type="text" placeholder="Add a student" enterkeyhint="done" autocomplete="off" aria-label="New student name">
         <button class="primary" id="addStu">Add</button>

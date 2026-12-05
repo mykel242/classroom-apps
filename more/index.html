@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c2410c">
+<title>More</title>
+<link rel="manifest" href="../app.webmanifest">
+<link rel="icon" href="../planner/icon.svg">
+<link rel="stylesheet" href="../shared/classroom.css">
+<style>
+main{gap:12px;max-width:640px}
+.list{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.list a,.list button{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 16px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--fg);font:600 16px var(--sans);text-decoration:none;text-align:left;width:100%}
+.list > :first-child{border-top:0}
+.list .i{font-size:20px;width:28px;text-align:center}
+.list .t{flex:1;min-width:0}.list small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.list .due small{color:var(--not)}
+h2.cap{font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:8px 4px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>More</h1>
+  <div class="list">
+    <a href="../setup/"><span class="i">⚙</span><span class="t">Setup<small>Classes, rooms, seating, calendar, bell schedule</small></span>›</a>
+    <button type="button" id="backup"><span class="i">⇪</span><span class="t">Backup<small id="bkNote">Save or restore everything on this device</small></span>›</button>
+    <button type="button" id="sync"><span class="i">⟳</span><span class="t">Sync settings<small id="syncNote">Google Sheet for scores and student codes</small></span>›</button>
+  </div>
+  <h2 class="cap">Archived</h2>
+  <p class="hint" style="margin:0 4px">Still here and still in backups, just out of the way.</p>
+  <div class="list">
+    <a href="../probes/"><span class="i">🎯</span><span class="t">Probes<small>IEP goal probes</small></span>›</a>
+    <a href="../home/"><span class="i">📋</span><span class="t">IEP goals, groups and reports<small>The old Students &amp; goals page</small></span>›</a>
+    <a href="../clean/"><span class="i">🧹</span><span class="t">IEP Goal Cleaner<small>School laptop tool</small></span>›</a>
+  </div>
+</main>
+<script src="../shared/classroom.js"></script>
+<script src="../shared/people.js"></script>
+<script src="../shared/sync.js"></script>
+<script src="../shared/backup.js"></script>
+<script src="../shared/bundle.js"></script>
+<script src="../shared/version.js"></script>
+<script src="../shared/app.js"></script>
+<script>
+{
+  const $=id=>document.getElementById(id);
+  $('backup').addEventListener('click',()=>{if(window.ClassroomBackup) ClassroomBackup.open();});
+  $('sync').addEventListener('click',()=>Settings.open());
+  addEventListener('load',()=>{
+    if(window.ClassroomBackup&&ClassroomBackup.due){ if(ClassroomBackup.due()){$('backup').classList.add('due'); $('bkNote').textContent='Last backup: '+ClassroomBackup.last()+' · back up now';} }
+  });
+  Sync.onStatus(st=>{if(st) $('syncNote').textContent=st.text;}); Sync.status();
+}
+</script>
+</body>
+</html>

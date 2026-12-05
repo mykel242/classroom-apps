@@ -25,11 +25,10 @@
   addEventListener('unhandledrejection',e=>showErr((e.reason&&(e.reason.message||e.reason.name))||'unknown error'));
   // bottom bar shared by every part of the app
   const here=location.pathname.split('/').filter(Boolean).slice(-1)[0]||'';
-  const NAV=[['planner','Planner','🗓'],['probes','Probes','🎯'],['scan','Scan','⌗'],['lap','Laps','✓'],['home','Students','👥'],['setup','Setup','⚙']];
+  const NAV=[['planner','Planner','🗓'],['scan','Scan','⌗'],['lap','Laps','✓'],['students','Students','👥'],['more','More','⋯']];
   const nav=document.createElement('nav'); nav.className='appnav'; nav.setAttribute('aria-label','Sections');
-  nav.innerHTML=NAV.map(([k,l,i])=>`<a href="${root}${k}/" ${location.pathname.indexOf('/'+k+'/')>=0?'aria-current="page"':''}><span>${i}</span>${l}</a>`).join('')+'<button type="button" id="navBackup"><span>⇪</span><em>Backup</em></button>';
+  nav.innerHTML=NAV.map(([k,l,i])=>`<a href="${root}${k}/" ${k==='more'?'id="navMore"':''} ${location.pathname.indexOf('/'+k+'/')>=0||(k==='more'&&/\/(setup|probes|home|clean)\//.test(location.pathname))?'aria-current="page"':''}><span>${i}</span><em>${l}</em></a>`).join('');
   document.body.appendChild(nav); document.body.classList.add('has-nav');
-  nav.querySelector('#navBackup').addEventListener('click',()=>{if(window.ClassroomBackup) ClassroomBackup.open();});
   // ask Chrome not to clear this app's data when space runs low
   if(window.Classroom&&Classroom.protectStorage) Classroom.protectStorage();
   if('serviceWorker' in navigator){
