@@ -35,7 +35,7 @@ main{gap:12px;max-width:640px}
 .codes button small{font-weight:500;color:var(--muted);font-size:13px;margin-left:4px}
 .codes button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
 .codes button[aria-pressed=true] small{color:inherit}
-.addcode{display:flex;gap:8px}.addcode input{width:120px}
+.addcode{display:flex;gap:8px}.addcode input{flex:1;min-width:0;max-width:220px}
 .row{display:flex;gap:10px}.row>.field{flex:1 1 0;min-width:0}
 .field{display:flex;flex-direction:column;gap:4px}.field input{width:100%;min-width:0}
 input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
@@ -61,6 +61,13 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width
   </section>
 
   <section class="panel">
+    <div class="bar"><h2 class="grow">Students</h2><select id="clsPick" aria-label="Class"></select></div>
+    <div class="codes" id="allCodes"></div>
+    <div class="addcode"><input type="text" id="mainCode" placeholder="New code, e.g. MCR" maxlength="12" autocomplete="off" autocapitalize="characters" enterkeyhint="done" aria-label="New student code"><button class="ghost" id="mainAdd" type="button">+ Add student</button></div>
+    <p class="hint" id="codesHint">Codes only, never names. Students on this device’s roster are added for you.</p>
+  </section>
+
+  <section class="panel">
     <div class="bar"><h2 class="grow">Records</h2><select id="filter" aria-label="Show student"><option value="">All students</option></select></div>
     <div id="list"></div>
     <p class="hint" id="empty">No records yet. Scan a sheet to start.</p>
@@ -71,7 +78,7 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width
   <div class="meta" id="sidMeta"></div>
   <div class="pad"><div class="lbl">Student</div>
     <div class="codes" id="codes"></div>
-    <p class="hint" id="noCodes" hidden>No codes for this class yet. Share them from the tablet (⚙ › Share student codes) or add one:</p>
+    <p class="hint" id="noCodes" hidden>No students for this class yet. Add one:</p>
     <div class="addcode"><input type="text" id="newCode" placeholder="Add code" maxlength="12" autocomplete="off" autocapitalize="characters" enterkeyhint="done" aria-label="Add a student code"><button class="ghost" id="addCode" type="button">+ Add</button></div>
   </div>
   <div class="pad"><div class="row">
