@@ -41,11 +41,14 @@
   function inClass(clsName){return list().filter(p=>p.clsNames.includes(clsName)||p.clss.includes(clsName)).sort((a,b)=>a.code.localeCompare(b.code,undefined,{numeric:true}));}
   function classes(){const D=Classroom.load(); return Object.keys(D.classes||{}).map(k=>({key:k,name:D.classes[k].name||k}));}
   function codeTaken(code,exceptId){return list().some(p=>p.code===code&&p.id!==exceptId);}
+  // who already has this code: lets the editor say "MCR is Mykel in 601" and offer to add them here
+  function takenErr(code,exceptId){const p=list().find(x=>x.code===code&&x.id!==exceptId);
+    return {error:code+' is '+(p.named?p.name+' ':'already used ')+'in '+p.clsNames.join(' + ')+'.',taken:p};}
 
   const asList=c=>(Array.isArray(c)?c:[c]).filter(Boolean);
   function add({cls,clss,code,name,id}){
     code=clean(code); if(!CODE.test(code)) return {error:'Codes use letters, numbers and dashes (up to 12).'};
-    if(codeTaken(code)) return {error:code+' is already used.'};
+    if(codeTaken(code)) return takenErr(code);
     const D=Classroom.load(); const ks=asList(clss||cls).filter(k=>D.classes[k]); if(!ks.length) return {error:'Pick a class.'};
     const s={id:id||Classroom.newStudentId(),name:String(name||'').trim()||code,code,codeAt:Date.now()};
     ks.forEach(k=>{const c=D.classes[k]; c.students=c.students||[]; c.students.push(Object.assign({},s));});
@@ -65,7 +68,7 @@
     if(!copies.length) return {error:'Student not found.'};
     const s=Object.assign({},copies[0]);
     if(code!=null){const c2=clean(code); if(!CODE.test(c2)) return {error:'Codes use letters, numbers and dashes (up to 12).'};
-      if(c2!==s.code){ if(codeTaken(c2,id)) return {error:c2+' is already used.'}; if(s.name===s.code) s.name=c2; s.code=c2; s.codeAt=Date.now(); }}
+      if(c2!==s.code){ if(codeTaken(c2,id)) return takenErr(c2,id); if(s.name===s.code) s.name=c2; s.code=c2; s.codeAt=Date.now(); }}
     if(name!=null) s.name=String(name).trim()||s.code;
     const ks=(clss||cls)?asList(clss||cls).filter(k=>D.classes[k]):null;
     if(ks&&!ks.length) return {error:'Pick at least one class.'};

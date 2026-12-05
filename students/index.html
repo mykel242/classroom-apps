@@ -45,6 +45,7 @@ main{gap:12px;max-width:640px}
   <label class="lbl" for="edName">Name <small style="font-weight:400">(optional, only on this device)</small></label><input type="text" id="edName" maxlength="60" autocomplete="off" placeholder="Leave blank to show the code">
   <span class="lbl" id="edClsL">Classes <small style="font-weight:400">(tap to add or remove)</small></span><div class="chips" id="edCls" role="group" aria-labelledby="edClsL"></div>
   <p class="err" id="edErr"></p>
+  <div id="edTaken" hidden style="margin:0 6px 8px"><button class="primary" id="edJoin" type="button" style="width:100%"></button><p class="hint" id="edJoinHint" style="margin:6px 0 0"></p></div>
   <div class="recs" id="edRecs"></div>
   <div class="bar" style="padding:6px"><button class="ghost danger" id="edDel" type="button">Delete</button><span class="grow"></span><button class="ghost" id="edCancel" type="button">Cancel</button><button class="primary" id="edSave" type="button">Save</button></div>
 </div></div>
