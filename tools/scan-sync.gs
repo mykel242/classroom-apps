@@ -1,14 +1,13 @@
-/* Scan sync for the Classroom app.
+/* Scan sync for the Classroom app (version 2: student IDs, editable codes).
    Paste into the Sheet ID Map spreadsheet: Extensions › Apps Script › replace Code.gs › Save.
-   1. Change TOKEN below to a long random phrase (the Scan page asks for the same phrase).
-   2. Deploy › New deployment › Web app · Execute as: Me · Who has access: Anyone › Deploy.
-   3. Copy the Web app URL into Scan › Sync settings on each device.
-   Only student codes are stored here, never names. Anyone with the URL AND the token can read or add records. */
+   1. Set TOKEN below to your phrase (the Scan page asks for the same phrase).
+   2. Deploy › Manage deployments › ✏️ › Version: New version › Deploy (Who has access: Anyone). The URL stays the same.
+   Only student IDs (random) and codes are stored here, never names. */
 
 const TOKEN = 'CHANGE-ME-to-a-long-random-phrase';
 const REC_SHEET = 'Records', CODE_SHEET = 'Students';
-const REC_HEAD = ['Sheet ID', 'Date', 'Lesson', 'Student code', 'Score', 'Out of', 'Notes', 'Entered by', 'Class', 'Worksheet', 'Key', 'Updated'];
-const CODE_HEAD = ['Student code', 'Group', 'Notes (no names)', 'Class'];
+const REC_HEAD = ['Sheet ID', 'Date', 'Lesson', 'Student code', 'Score', 'Out of', 'Notes', 'Entered by', 'Class', 'Worksheet', 'Key', 'Updated', 'Student ID'];
+const CODE_HEAD = ['Student code', 'Group', 'Notes (no names)', 'Class', 'Student ID', 'Updated', 'Deleted'];
 
 function doGet(e) { return handle_((e && e.parameter) || {}); }
 function doPost(e) {
@@ -25,9 +24,9 @@ function handle_(req) {
     const ss = SpreadsheetApp.getActive();
     const rs = sheet_(ss, REC_SHEET, REC_HEAD), cs = sheet_(ss, CODE_SHEET, CODE_HEAD);
     let pushed = 0;
+    if (Array.isArray(req.students)) upsertStudents_(cs, req.students.slice(0, 300));
     if (Array.isArray(req.records)) pushed = upsertRecords_(rs, req.records.slice(0, 500));
-    if (Array.isArray(req.codes)) upsertCodes_(cs, req.codes.slice(0, 200));
-    return out_({ ok: true, pushed: pushed, records: readRecords_(rs), codes: readCodes_(cs), at: Date.now() });
+    return out_({ ok: true, pushed: pushed, records: readRecords_(rs), students: readStudents_(cs), at: Date.now() });
   } finally { lock.releaseLock(); }
 }
 
@@ -39,6 +38,7 @@ function sheet_(ss, name, head) {
 }
 const str_ = (v, n) => String(v == null ? '' : v).slice(0, n);
 const safe_ = v => { const s = String(v == null ? '' : v); return /^[=+\-@]/.test(s) ? "'" + s : s; }; // no formulas from outside
+const ID_ = /^[A-Za-z0-9_\-]{3,40}$/;
 
 function upsertRecords_(sh, list) {
   const last = sh.getLastRow(), keys = last > 1 ? sh.getRange(2, 11, last - 1, 2).getValues() : [];
@@ -48,7 +48,7 @@ function upsertRecords_(sh, list) {
     const key = str_(r.key, 80); if (!/^[A-Za-z0-9][A-Za-z0-9_\-]{2,79}$/.test(key)) return;
     const updated = +r.updated || Date.now();
     const row = [str_(r.sheetId, 40), str_(r.date, 10), str_(r.lesson, 60), str_(r.code, 12), str_(r.score, 8), str_(r.outOf, 8),
-      str_(r.notes, 300), str_(r.by, 24) || 'scan', str_(r.cls, 12), str_(r.worksheet, 40), key, updated].map(safe_);
+      str_(r.notes, 300), str_(r.by, 24) || 'scan', str_(r.cls, 12), str_(r.worksheet, 40), key, updated, ID_.test(r.sid || '') ? r.sid : ''].map(safe_);
     row[11] = updated;
     const hit = at[key];
     if (hit) { if (updated > hit.updated) { sh.getRange(hit.row, 1, 1, row.length).setValues([row]); n++; } }
@@ -58,22 +58,35 @@ function upsertRecords_(sh, list) {
 }
 function readRecords_(sh) {
   const last = sh.getLastRow(); if (last < 2) return [];
-  return sh.getRange(2, 1, last - 1, 12).getValues().filter(r => r[10]).map(r => ({
+  return sh.getRange(2, 1, last - 1, 13).getValues().filter(r => r[10]).map(r => ({
     sheetId: String(r[0]), date: r[1] instanceof Date ? Utilities.formatDate(r[1], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(r[1]),
     lesson: String(r[2]), code: String(r[3]), score: String(r[4]), outOf: String(r[5]), notes: String(r[6]), by: String(r[7]),
-    cls: String(r[8]), worksheet: String(r[9]), key: String(r[10]), updated: +r[11] || 0 }));
+    cls: String(r[8]), worksheet: String(r[9]), key: String(r[10]), updated: +r[11] || 0, sid: String(r[12] || '') }));
 }
-function upsertCodes_(sh, list) {
-  const last = sh.getLastRow(), rows = last > 1 ? sh.getRange(2, 1, last - 1, 4).getValues() : [];
-  const have = new Set(rows.map(r => String(r[3]) + '|' + String(r[0])));
-  list.forEach(c => {
-    const code = str_(c.code, 12), cls = str_(c.cls, 12);
-    if (!/^[A-Za-z0-9\-]{1,12}$/.test(code) || !/^[A-Za-z0-9\-]{1,12}$/.test(cls)) return;
-    if (!have.has(cls + '|' + code)) { sh.appendRow([code, '', '', cls]); have.add(cls + '|' + code); }
+// one row per student ID; newest update wins; deletions are kept as a mark so every device removes the student
+function upsertStudents_(sh, list) {
+  const last = sh.getLastRow(), rows = last > 1 ? sh.getRange(2, 1, last - 1, 7).getValues() : [];
+  const at = {}; rows.forEach((r, i) => { if (r[4]) at[String(r[4])] = { row: i + 2, updated: +r[5] || 0 }; });
+  list.forEach(s => {
+    const id = str_(s.id, 40); if (!ID_.test(id)) return;
+    const updated = +s.updated || 0, del = !!s.deleted;
+    const code = str_(s.code, 12), cls = str_(s.cls, 12);
+    if (!del && (!/^[A-Za-z0-9\-]{1,12}$/.test(code) || !/^[A-Za-z0-9\-]{1,12}$/.test(cls))) return;
+    const hit = at[id];
+    if (hit && updated <= hit.updated) return;
+    if (hit) {
+      if (del) sh.getRange(hit.row, 6, 1, 2).setValues([[updated, 'yes']]);
+      else { sh.getRange(hit.row, 1).setValue(code); sh.getRange(hit.row, 4, 1, 4).setValues([[cls, id, updated, '']]); }
+      hit.updated = updated;
+    } else {
+      sh.appendRow([del ? '' : code, '', '', del ? '' : cls, id, updated, del ? 'yes' : '']);
+      at[id] = { row: sh.getLastRow(), updated: updated };
+    }
   });
 }
-function readCodes_(sh) {
+function readStudents_(sh) {
   const last = sh.getLastRow(); if (last < 2) return [];
-  return sh.getRange(2, 1, last - 1, 4).getValues().filter(r => r[0]).map(r => ({ code: String(r[0]), group: String(r[1]), cls: String(r[3]) }));
+  return sh.getRange(2, 1, last - 1, 7).getValues().filter(r => r[4]).map(r => ({
+    id: String(r[4]), code: String(r[0]), cls: String(r[3]), updated: +r[5] || 0, deleted: String(r[6]) === 'yes' }));
 }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }

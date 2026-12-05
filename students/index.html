@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c2410c">
+<title>Students</title>
+<link rel="manifest" href="../app.webmanifest">
+<link rel="icon" href="../planner/icon.svg">
+<link rel="stylesheet" href="../shared/classroom.css">
+<style>
+main{gap:12px;max-width:640px}
+.top{display:flex;gap:8px;align-items:center;position:sticky;top:0;z-index:10;background:var(--bg);padding:8px 0;margin:-8px 0 0}
+.top h1{flex:1}
+.seg{overflow-x:auto;max-width:100%}
+.person{display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding:12px 4px;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;border-radius:0;color:var(--fg);text-align:left;min-height:56px;font-weight:400}
+.person:first-child{border-top:0}
+.person .code{font:800 20px var(--sans);min-width:64px}
+.person .t{flex:1;min-width:0}.person .t small{display:block;color:var(--muted);font-size:13px}
+.person .n{color:var(--muted);font-size:14px;white-space:nowrap}
+.sheet .lbl{font-weight:600;font-size:14px;color:var(--muted);padding:0 6px}
+.sheet input,.sheet select{margin:0 6px;width:calc(100% - 12px)}
+.sheet .err{color:var(--not);font-size:14px;margin:0 6px;min-height:18px}
+.recs{padding:0 6px}.recs div{display:flex;gap:8px;border-top:1px solid var(--line);padding:8px 0;font-size:14px}.recs div span:first-child{flex:1;min-width:0}
+.recs b{font-family:var(--mono)}
+.danger{color:var(--not)}
+.scrim{z-index:30}
+.toast{pointer-events:none;position:fixed;left:50%;transform:translateX(-50%);top:calc(16px + env(safe-area-inset-top,0px));z-index:40;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font:600 15px var(--sans);max-width:92vw}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><h1>Students</h1><button class="primary" id="addBtn" type="button">+ Add</button></div>
+  <div class="seg" id="classes" role="group" aria-label="Class"></div>
+  <section class="panel" style="padding-top:4px"><div id="list"></div><p class="hint" id="empty" hidden></p></section>
+  <p class="hint">One list for the whole app: Laps, Scan and the planner use these students. Codes sync to your Google Sheet so the phone and tablet match; names stay on this device. Classes, rooms and seating are in More › Setup.</p>
+</main>
+<div class="scrim" id="edWrap" hidden><div class="sheet" role="dialog" aria-labelledby="edTitle">
+  <h2 id="edTitle" style="margin:0 6px">Add student</h2>
+  <label class="lbl" for="edCode">Code</label><input type="text" id="edCode" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="e.g. MCR">
+  <label class="lbl" for="edName">Name <small style="font-weight:400">(optional, only on this device)</small></label><input type="text" id="edName" maxlength="60" autocomplete="off" placeholder="Leave blank to show the code">
+  <label class="lbl" for="edCls">Class</label><select id="edCls"></select>
+  <p class="err" id="edErr"></p>
+  <div class="recs" id="edRecs"></div>
+  <div class="bar" style="padding:6px"><button class="ghost danger" id="edDel" type="button">Delete</button><span class="grow"></span><button class="ghost" id="edCancel" type="button">Cancel</button><button class="primary" id="edSave" type="button">Save</button></div>
+</div></div>
+<div class="toast" id="toast" hidden></div>
+<script src="../shared/classroom.js"></script>
+<script src="../shared/people.js"></script>
+<script src="../shared/sync.js"></script>
+<script src="students.js"></script>
+<script src="../shared/backup.js"></script>
+<script src="../shared/bundle.js"></script>
+<script src="../shared/version.js"></script>
+<script src="../shared/app.js"></script>
+</body>
+</html>

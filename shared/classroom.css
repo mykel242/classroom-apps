@@ -108,6 +108,8 @@ body.has-nav main{padding-bottom:calc(var(--navh) + 40px + env(safe-area-inset-b
 .appnav a[aria-current="page"]{color:var(--accent)}
 .appnav em{font-style:normal}
 .appnav #navBackup.due{color:var(--part)}
+.appnav #navMore.due span{position:relative}
+.appnav #navMore.due span::after{content:"";position:absolute;top:-2px;right:-8px;width:9px;height:9px;border-radius:50%;background:var(--not)}
 .appnav #navBackup.due span{position:relative}
 .appnav #navBackup.due span::after{content:"";position:absolute;top:-2px;right:-8px;width:9px;height:9px;border-radius:50%;background:var(--not)}
 .scrim{z-index:30}

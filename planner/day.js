@@ -366,7 +366,7 @@ function printProbes(d,goals,q){
 // ---------- menu, backup of day data
 function menu(){
   openSheet(`<button class="item" id="mBk">Backup and restore…</button>
-    <hr><a class="item btn" href="../home/">Students, goals and activity</a><a class="item btn" href="../lap/">Lap Tracker</a><a class="item btn" href="../setup/">Classroom setup</a>`,
+    <hr><a class="item btn" href="../students/">Students</a><a class="item btn" href="../lap/">Lap Tracker</a><a class="item btn" href="../setup/">Classroom setup</a>`,
   el=>{el.querySelector('#mBk').addEventListener('click',()=>{closeSheet(); if(window.ClassroomBackup) ClassroomBackup.open();});});
 }
 

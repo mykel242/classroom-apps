@@ -135,10 +135,10 @@
   }
   // nudge when the last full backup is older than a week
   function nag(){ const old=Date.now()-lastAt()>NAG_DAYS*864e5, anything=KEYS.some(k=>localStorage.getItem(k));
-    const nb=document.getElementById('navBackup'); if(!nb) return;
+    const nb=document.getElementById('navBackup')||document.getElementById('navMore'), more=nb&&nb.id==='navMore'; if(!nb) return;
     nb.classList.toggle('due',old&&anything); nb.title=old&&anything?'Last backup: '+ago(lastAt()):'';
-    const l=nb.querySelector('em'); if(l) l.textContent=old&&anything?(lastAt()?ago(lastAt()):'Back up!'):'Backup'; }
-  window.ClassroomBackup={open,backupNow,prepare,undo,nag};
+    const l=nb.querySelector('em'); if(l&&!more) l.textContent=old&&anything?(lastAt()?ago(lastAt()):'Back up!'):'Backup'; }
+  window.ClassroomBackup={open,backupNow,prepare,undo,nag,due:()=>Date.now()-lastAt()>NAG_DAYS*864e5&&KEYS.some(k=>localStorage.getItem(k)),last:()=>lastAt()?ago(lastAt()):'never'};
   // the bottom bar is added by app.js, which loads after this file
   addEventListener('load',nag);
 })();

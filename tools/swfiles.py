@@ -3,7 +3,7 @@
 import json, os, re
 os.chdir(os.path.join(os.path.dirname(__file__), '..'))
 files = ['./', 'index.html', 'app.webmanifest']
-for d in ['planner', 'probes', 'scan', 'home', 'lap', 'setup']:
+for d in ['planner', 'probes', 'scan', 'students', 'more', 'home', 'lap', 'setup']:
     files.append(d + '/')
     files += [f'{d}/{f}' for f in sorted(os.listdir(d)) if f.endswith(('.html', '.js', '.svg', '.png')) and f != 'sw.js']
 files += ['shared/' + f for f in sorted(os.listdir('shared'))]
