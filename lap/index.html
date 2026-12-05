@@ -23,11 +23,12 @@
 .sheet .item[aria-current="true"]::after{content:"✓";margin-left:auto;color:var(--accent)}
 .iconbtn{min-height:44px;min-width:44px;padding:0;font-size:22px;position:relative;background:var(--card);border:1.5px solid var(--line);color:var(--fg)}
 .iconbtn .dot{position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--not)}
-.lapbar{display:flex;gap:8px;align-items:center}
+.lapbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .lapno{font:700 18px var(--sans);white-space:nowrap}
 .lapno.past{color:var(--part)}
-#q{flex:1;min-width:0;min-height:48px}
-#backcur,#lockbtn{min-height:44px;padding:0 12px;font-size:15px}
+#q{flex:1 1 170px;min-width:0;min-height:48px}
+#newlap{white-space:nowrap}
+#backcur,#lockbtn{min-height:44px;padding:0 12px;font-size:15px;white-space:nowrap}
 .lapno.editing{color:var(--not)}
 #lockbtn.on{background:var(--not);border-color:var(--not);color:var(--onaccent)}
 #q[readonly]{background:var(--sunk);color:var(--muted)}
@@ -89,7 +90,7 @@
   <div class="lapbar" id="lapbar">
     <span class="lapno" id="lapno">Lap 1</span>
     <button class="ghost" id="lockbtn" hidden>Unlock</button>
-    <button class="ghost" id="backcur" hidden>↩ Current</button>
+    <button class="ghost" id="backcur" hidden>‹ Current</button>
     <input id="q" type="text" enterkeyhint="done" placeholder="Question for this lap" autocomplete="off" aria-label="Lap question">
     <button class="primary" id="newlap">New lap</button>
   </div>
@@ -264,7 +265,7 @@ function render(){
   $('lockbtn').hidden=!hist; $('lockbtn').textContent=lk?'Unlock':'Lock'; $('lockbtn').classList.toggle('on',hist&&!lk);
   $('q').readOnly=lk; $('seats').classList.toggle('locked',lk);
   $('mEdit').disabled=lk;
-  $('backcur').hidden=!hist; $('backcur').textContent=past?'↩ Today':'↩ Current';
+  $('backcur').hidden=!hist; $('backcur').textContent=past?'‹ Today':'‹ Current';
   $('newlap').disabled=past;
   $('confirmtxt').textContent='Clear all laps for '+(past?nice(day):'today')+'?';
   if(document.activeElement!==$('q')) $('q').value=l.q;
