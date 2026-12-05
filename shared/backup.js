@@ -61,7 +61,7 @@
         let sid=s&&typeof s==='object'&&typeof s.id==='string'&&s.id.trim()?s.id.trim():'';
         if(!sid&&students.some(x=>lc(x.name)===lc(n))){warnings.push(`${name}: duplicate "${n}" removed.`);return;}  // names-only files: same name = same student
         if(!sid||ids.has(sid)) sid=genId();
-        ids.add(sid); students.push({id:sid,name:n});
+        ids.add(sid); const st={id:sid,name:n}; if(s&&typeof s.code==='string'&&/^[A-Z0-9][A-Z0-9\-]{0,11}$/.test(s.code)){st.code=s.code; st.codeAt=+s.codeAt||1;} students.push(st);
       });
       out.classes[str(id)]={name,students};
     });
@@ -179,7 +179,7 @@
       const added=c.students.filter(s=>!byId.has(smap[s.id]));
       const renamed=c.students.filter(s=>byId.has(smap[s.id])&&byId.get(smap[s.id]).name!==s.name);
       const onlyHere=oldList.filter(o=>!used.has(o.id));
-      const fromFile=c.students.map(s=>({id:smap[s.id],name:s.name}));
+      const fromFile=c.students.map(s=>Object.assign({id:smap[s.id],name:s.name},s.code&&smap[s.id]===s.id?{code:s.code,codeAt:s.codeAt||1}:{}));
       let students;
       if(merge){const fileById=new Map(fromFile.map(s=>[s.id,s]));
         students=oldList.map(o=>fileById.get(o.id)||o).concat(fromFile.filter(s=>!byId.has(s.id)));}

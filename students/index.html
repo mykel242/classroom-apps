@@ -20,6 +20,10 @@ main{gap:12px;max-width:640px}
 .person .n{color:var(--muted);font-size:14px;white-space:nowrap}
 .sheet .lbl{font-weight:600;font-size:14px;color:var(--muted);padding:0 6px}
 .sheet input,.sheet select{margin:0 6px;width:calc(100% - 12px)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 6px}
+.chips button{min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--line);background:var(--card);color:var(--fg);font-weight:600}
+.chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+.chips button[aria-pressed="true"]::before{content:"✓ "}
 .sheet .err{color:var(--not);font-size:14px;margin:0 6px;min-height:18px}
 .recs{padding:0 6px}.recs div{display:flex;gap:8px;border-top:1px solid var(--line);padding:8px 0;font-size:14px}.recs div span:first-child{flex:1;min-width:0}
 .recs b{font-family:var(--mono)}
@@ -39,8 +43,9 @@ main{gap:12px;max-width:640px}
   <h2 id="edTitle" style="margin:0 6px">Add student</h2>
   <label class="lbl" for="edCode">Code</label><input type="text" id="edCode" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="e.g. MCR">
   <label class="lbl" for="edName">Name <small style="font-weight:400">(optional, only on this device)</small></label><input type="text" id="edName" maxlength="60" autocomplete="off" placeholder="Leave blank to show the code">
-  <label class="lbl" for="edCls">Class</label><select id="edCls"></select>
+  <span class="lbl" id="edClsL">Classes <small style="font-weight:400">(tap to add or remove)</small></span><div class="chips" id="edCls" role="group" aria-labelledby="edClsL"></div>
   <p class="err" id="edErr"></p>
+  <div id="edTaken" hidden style="margin:0 6px 8px"><button class="primary" id="edJoin" type="button" style="width:100%"></button><p class="hint" id="edJoinHint" style="margin:6px 0 0"></p></div>
   <div class="recs" id="edRecs"></div>
   <div class="bar" style="padding:6px"><button class="ghost danger" id="edDel" type="button">Delete</button><span class="grow"></span><button class="ghost" id="edCancel" type="button">Cancel</button><button class="primary" id="edSave" type="button">Save</button></div>
 </div></div>

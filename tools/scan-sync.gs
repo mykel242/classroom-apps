@@ -70,8 +70,8 @@ function upsertStudents_(sh, list) {
   list.forEach(s => {
     const id = str_(s.id, 40); if (!ID_.test(id)) return;
     const updated = +s.updated || 0, del = !!s.deleted;
-    const code = str_(s.code, 12), cls = str_(s.cls, 12);
-    if (!del && (!/^[A-Za-z0-9\-]{1,12}$/.test(code) || !/^[A-Za-z0-9\-]{1,12}$/.test(cls))) return;
+    const code = str_(s.code, 12), cls = str_(s.cls, 80);
+    if (!del && (!/^[A-Za-z0-9\-]{1,12}$/.test(code) || !/^[A-Za-z0-9\-]{1,12}(,[A-Za-z0-9\-]{1,12}){0,5}$/.test(cls))) return;
     const hit = at[id];
     if (hit && updated <= hit.updated) return;
     if (hit) {
