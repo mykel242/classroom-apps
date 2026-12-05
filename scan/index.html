@@ -44,6 +44,9 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width
 .sticky-actions button{flex:1}
 .toast{pointer-events:none;position:fixed;left:50%;transform:translateX(-50%);top:calc(16px + env(safe-area-inset-top,0px));z-index:40;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font:600 15px var(--sans);max-width:92vw}
 .sheet input[type=url],.sheet input[type=password]{width:100%}
+#del,#delShown{background:var(--card);color:var(--not);border:1.5px solid var(--not)}
+#delShown{min-height:40px;font-size:15px}
+.grow{flex:1}
 </style>
 </head>
 <body>
@@ -62,6 +65,7 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width
 
   <section class="panel">
     <div class="bar"><h2 class="grow">Records</h2><select id="filter" aria-label="Show student"><option value="">All students</option></select></div>
+      <div class="bar" id="bulk" hidden><span class="grow"></span><button class="ghost" id="delShown" type="button"></button></div>
     <div id="list"></div>
     <p class="hint" id="empty">No records yet. Scan a sheet to start.</p>
   </section>
@@ -80,7 +84,7 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width
   </div>
   <div class="field"><label class="lbl" for="date">Date</label><input type="date" id="date"></div>
   <div class="field"><label class="lbl" for="notes">Notes</label><input type="text" id="notes" maxlength="300" placeholder="e.g. stuck going backward"></div></div>
-  <div class="sticky-actions"><button class="ghost" id="cancel" type="button">Cancel</button><button class="primary" id="save" type="button">Save</button></div>
+  <div class="sticky-actions"><button class="ghost" id="del" type="button" hidden>Delete</button><button class="ghost" id="cancel" type="button">Cancel</button><button class="primary" id="save" type="button">Save</button></div>
 </div></div>
 <div class="toast" id="toast" hidden></div>
 <script src="../shared/classroom.js"></script>

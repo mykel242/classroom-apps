@@ -35,12 +35,17 @@
       S=load();
       push.forEach(p=>{const l=S.records[p.key]; if(l&&l.updated===p.updated) l.pending=false;});
       (j.records||[]).forEach(r=>{if(!r||!r.key) return; const l=S.records[r.key];
+        if(l&&l.deleted&&!r.deleted&&(+r.updated||0)<=(+l.updated||0)) return; // our delete stands until the sheet agrees
         if(!l||(!l.pending&&(+r.updated||0)>=(+l.updated||0))) S.records[r.key]=Object.assign({},r,{updated:+r.updated||0,pending:false});});
       S.lastSync=Date.now(); save(S); lastErr='';
       return true;
     }catch(e){lastErr='Sync failed: '+(e.message||'error'); return false;}
     finally{busy=false; status(); subs.forEach(f=>{try{f(null,'data');}catch(e){}});}
   }
+  // delete sheets: keep a small marker that syncs, so the Sheet and other devices drop them too
+  function deleteRecords(keys){const S=load(), t=Date.now(); let n=0;
+    keys.forEach(k=>{const r=S.records[k]; if(!r||r.deleted) return; S.records[k]={key:k,sid:r.sid||'',deleted:true,updated:t,pending:true}; n++;});
+    save(S); status(); return n;}
   function saveRecord(rec){const S=load(); rec.updated=Date.now(); rec.pending=true; S.records[rec.key]=rec; const ok=save(S); status(); return ok;}
   function settings(v){const S=load(); if(v){S.settings={url:v.url||'',token:v.token||''}; save(S); lastErr=''; status();} return Object.assign({},S.settings);}
   // a student's code shown on records: the roster's current code if we know the student, else the code saved with the record
@@ -65,5 +70,5 @@
       window.Sync.settings({url:u,token:t}); w.hidden=true; run();
     });
   }};
-  window.Sync={run,status,saveRecord,settings,records:()=>Object.values(load().records),codeOf,onStatus:f=>{subs.push(f);},configured:()=>{const s=load().settings; return !!(s.url&&s.token);}};
+  window.Sync={run,status,saveRecord,settings,records:()=>Object.values(load().records).filter(r=>!r.deleted),deleteRecords,codeOf,onStatus:f=>{subs.push(f);},configured:()=>{const s=load().settings; return !!(s.url&&s.token);}};
 })();
