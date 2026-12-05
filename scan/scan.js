@@ -34,12 +34,12 @@
   // give every student in each class a permanent code (same scheme as the mentor report), then share codes only
   function assignCodes(){
     const D=window.Classroom?Classroom.load():null; if(!D) return [];
-    const I=getJ(IEP)||{}; I.codes=I.codes||{}; const used=new Set(Object.values(I.codes)); let n=0, out=[];
+    const I=getJ(IEP)||{}; I.codes=I.codes||{}; const used=new Set(Object.values(I.codes)); let n=0, out=[], changed=false;
     const label=k=>{let s=''; k++; while(k>0){const r=(k-1)%26; s=String.fromCharCode(65+r)+s; k=Math.floor((k-1)/26);} return s;};
     Object.keys(D.classes||{}).forEach(cls=>(D.classes[cls].students||[]).forEach(s=>{
-      if(!I.codes[s.id]){let c; do{c=label(n++);}while(used.has(c)); I.codes[s.id]=c; used.add(c);}
+      if(!I.codes[s.id]){let c; do{c=label(n++);}while(used.has(c)); I.codes[s.id]=c; used.add(c); changed=true;}
       out.push({cls,code:I.codes[s.id]});}));
-    try{localStorage.setItem(IEP,JSON.stringify(I));}catch(e){}
+    if(changed) try{localStorage.setItem(IEP,JSON.stringify(I));}catch(e){}
     return out;
   }
 
@@ -68,11 +68,33 @@
     $('noCodes').hidden=list.length>0;
     $('codes').innerHTML=list.map(c=>`<button type="button" data-c="${esc(c.code)}" aria-pressed="${c.code===pick}">${esc(c.code)}${c.name?`<small>${esc(c.name.split(' ')[0])}</small>`:''}</button>`).join('');
   }
+  function addCodeFor(cls,raw){
+    const c=String(raw||'').trim().toUpperCase();
+    if(!/^\d{3}$/.test(cls)){toast('Pick a class first'); return '';}
+    if(!/^[A-Z0-9\-]{1,12}$/.test(c)){toast('Codes use letters, numbers and dashes only. No names.'); return '';}
+    if(!S.codes.some(x=>x.cls===cls&&x.code===c)){S.codes.push({cls,code:c}); save(); sync(true);}
+    return c;
+  }
+  function classes(){
+    const D=window.Classroom?Classroom.load():null, set=new Set(S.codes.map(c=>c.cls).filter(Boolean));
+    Object.keys((D&&D.classes)||{}).forEach(k=>{if(/^\d{3}$/.test(k)) set.add(k);});
+    Object.values(S.records).forEach(r=>{if(r.cls) set.add(r.cls);});
+    if(!set.size) set.add('601');
+    return [...set].sort();
+  }
+  function renderStudents(){
+    const sel=$('clsPick'), keep=sel.value||localStorage.getItem('scan.cls')||'', list=classes();
+    sel.innerHTML=list.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join(''); sel.value=list.includes(keep)?keep:list[0];
+    const cs=codesFor(sel.value);
+    $('allCodes').innerHTML=cs.length?cs.map(c=>`<span class="btn ghost" style="min-height:40px;cursor:default">${esc(c.code)}${c.name?` <small style="font-weight:500;color:var(--muted)">${esc(c.name.split(' ')[0])}</small>`:''}</span>`).join(''):'<span class="hint">No students yet for this class.</span>';
+  }
+  $('clsPick').addEventListener('change',()=>{try{localStorage.setItem('scan.cls',$('clsPick').value);}catch(e){} renderStudents();});
+  function mainAdd(){const c=addCodeFor($('clsPick').value,$('mainCode').value); if(c){$('mainCode').value=''; renderStudents(); toast('Added '+c);}}
+  $('mainAdd').addEventListener('click',mainAdd);
+  $('mainCode').addEventListener('keydown',e=>{if(e.key==='Enter') mainAdd();});
   function addCode(){
-    const c=$('newCode').value.trim().toUpperCase(); if(!cur) return;
-    if(!/^[A-Z0-9\-]{1,12}$/.test(c)){toast('Codes use letters, numbers and dashes only. No names.'); return;}
-    if(!S.codes.some(x=>x.cls===cur.cls&&x.code===c)){S.codes.push({cls:cur.cls,code:c}); save(); sync(true,{codes:[{cls:cur.cls,code:c}]});}
-    $('newCode').value=''; pick=c; renderCodes();
+    if(!cur) return; const c=addCodeFor(cur.cls||$('clsPick').value,$('newCode').value); if(!c) return;
+    $('newCode').value=''; pick=c; renderCodes(); renderStudents();
   }
   $('addCode').addEventListener('click',addCode);
   $('newCode').addEventListener('keydown',e=>{if(e.key==='Enter') addCode();});
@@ -184,12 +206,13 @@
     busy=true; status();
     try{
       const push=Object.values(S.records).filter(r=>r.pending).map(r=>{const o=Object.assign({},r); delete o.pending; return o;});
-      const j=await call(Object.assign({records:push,codes:S.codes.filter(c=>c.cls&&c.code)},extra||{}));
+      const roster=assignCodes(); // this device's roster, codes only
+      const j=await call(Object.assign({records:push,codes:S.codes.filter(c=>c.cls&&c.code).concat(roster)},extra||{}));
       S=load(); // pick up anything saved while waiting
       push.forEach(p=>{const l=S.records[p.key]; if(l&&l.updated===p.updated) l.pending=false;});
       (j.records||[]).forEach(r=>{if(!r||!r.key) return; const l=S.records[r.key]; if(!l||(!l.pending&&(+r.updated||0)>=(+l.updated||0))) S.records[r.key]=Object.assign({},r,{updated:+r.updated||0,pending:false});});
       if(Array.isArray(j.codes)){const m=new Map(S.codes.map(c=>[c.cls+'|'+c.code,c])); j.codes.forEach(c=>{if(c&&c.code) m.set(String(c.cls||'')+'|'+c.code,{cls:String(c.cls||''),code:String(c.code)});}); S.codes=[...m.values()];}
-      S.lastSync=Date.now(); save(); renderList(); if(cur) renderCodes();
+      S.lastSync=Date.now(); save(); renderList(); renderStudents(); if(cur) renderCodes();
       lastErr='';
     }catch(e){lastErr='Sync failed: '+(e.message||'error');}
     finally{busy=false; status();}
@@ -200,13 +223,12 @@
   function settings(){
     let w=$('setWrap'); if(!w){w=document.createElement('div'); w.id='setWrap'; w.className='scrim'; w.innerHTML='<div class="sheet" role="dialog"></div>';
       w.addEventListener('click',e=>{if(e.target===w) w.hidden=true;}); document.body.appendChild(w);}
-    const hasRoster=window.Classroom&&Object.values(Classroom.load().classes||{}).some(c=>(c.students||[]).length);
     w.hidden=false; const s=w.firstChild;
     s.innerHTML=`<h2 style="margin:0 6px">Sync settings</h2>
       <p class="hint" style="margin:0 6px">Records sync to your Google Sheet through its Apps Script web app. Only student codes are sent, never names.</p>
       <div class="field" style="padding:0 6px"><label class="lbl" for="sUrl">Web app URL</label><input type="url" id="sUrl" value="${esc(S.settings.url||'')}" placeholder="https://script.google.com/macros/s/…/exec"></div>
       <div class="field" style="padding:0 6px"><label class="lbl" for="sTok">Token (the phrase set in the script)</label><input type="password" id="sTok" value="${esc(S.settings.token||'')}" autocomplete="off"></div>
-      ${hasRoster?`<hr><button class="item" id="sShare">Share student codes <small>codes only, no names</small></button>`:''}
+
       <div class="sticky-actions"><button class="ghost" id="sClose">Close</button><button class="primary" id="sSave">Save and sync</button></div>`;
     s.querySelector('#sClose').addEventListener('click',()=>w.hidden=true);
     s.querySelector('#sSave').addEventListener('click',()=>{
@@ -214,12 +236,11 @@
       if(u&&!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){toast('That isn’t an Apps Script web app URL'); return;}
       S.settings={url:u,token:t}; save(); w.hidden=true; sync(false);
     });
-    const sh=s.querySelector('#sShare'); if(sh) sh.addEventListener('click',()=>{const codes=assignCodes(); w.hidden=true; sync(false,{codes}); toast('Sharing '+codes.length+' student codes');});
   }
   $('setBtn').addEventListener('click',settings);
 
   $('date').value=today(); renderList();
-  status();
+  status(); renderStudents();
   if(S.settings.url&&S.settings.token) sync(true);
   window.ScanApp={parse,open,state:()=>S};
 })();
