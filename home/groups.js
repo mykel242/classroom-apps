@@ -88,7 +88,7 @@ function planGroup(gr){
 
 function groupGemini(gr){
   const gs=liveGoals(gr); D=Classroom.load();
-  const all=Object.keys(D.classes).flatMap(c=>D.classes[c].students||[]).flatMap(st=>{const k=(I.profiles[st.id]||{}).iepName; return k?[st,{id:st.id,name:k}]:[st];}).sort((a,b)=>b.name.length-a.name.length);
+  const all=Object.keys(D.classes).flatMap(c=>D.classes[c].students||[]).filter((s,i,a)=>a.findIndex(x=>x.id===s.id)===i).flatMap(st=>{const k=(I.profiles[st.id]||{}).iepName; return k?[st,{id:st.id,name:k}]:[st];}).sort((a,b)=>b.name.length-a.name.length);
   const scrub=t=>{let s=IEP.fill(t,'the student'); all.forEach(st=>[st.name,...st.name.split(/\s+/).filter(p=>p.length>=2)].forEach(p=>{
       s=s.replace(new RegExp('(^|[^\\p{L}])'+p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[^\\p{L}])','giu'),'$1the student');})); return s;};
   const n=Math.max(...gs.map(g=>(g.criteria&&+g.criteria.y)||5));
