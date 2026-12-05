@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c2410c">
+<title>Scan</title>
+<link rel="manifest" href="../app.webmanifest">
+<link rel="icon" href="../planner/icon.svg">
+<link rel="stylesheet" href="../shared/classroom.css">
+<style>
+main{gap:12px;max-width:640px}
+.cam{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.cam .aim{position:absolute;inset:22% 22%;border:3px solid rgb(255 255 255 / .85);border-radius:14px;box-shadow:0 0 0 999px rgb(0 0 0 / .25);pointer-events:none}
+.cam .off{color:#fff;text-align:center;padding:20px;font-size:15px}
+.idcard{display:flex;flex-direction:column;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.bigid{font:800 clamp(26px,8vw,40px)/1 var(--sans);color:var(--muted);letter-spacing:.01em;overflow-wrap:anywhere}
+.bigid.has{color:var(--fg)}
+.meta{font-size:14px;color:var(--muted)}
+.codes{display:flex;flex-wrap:wrap;gap:8px}
+.codes button{min-width:56px;min-height:48px;background:var(--card);border:1.5px solid var(--line);color:var(--fg);font:700 17px var(--sans)}
+.codes button small{font-weight:500;color:var(--muted);font-size:13px;margin-left:4px}
+.codes button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+.codes button[aria-pressed=true] small{color:inherit}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>.field{flex:1 1 120px;min-width:0}
+.field{display:flex;flex-direction:column;gap:4px}.lbl{font-weight:600;font-size:14px;color:var(--muted)}
+.field input{width:100%}
+.rec{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 2px;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;border-radius:0;color:var(--fg);text-align:left;min-height:0;font-weight:400}
+.rec .t{flex:1;min-width:0}.rec .t b{display:block;font-size:15px;overflow-wrap:anywhere}.rec .t small{color:var(--muted);font-size:13px}
+.rec .sc{font:700 16px var(--mono);white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;background:var(--got)}.dot.wait{background:var(--part)}
+.msg{font-size:14px;color:var(--muted);min-height:18px;margin:0}.msg.ok{color:var(--got)}.msg.bad{color:var(--not)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(16px + env(safe-area-inset-top,0px));z-index:40;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font:600 15px var(--sans);max-width:92vw}
+.sheet input[type=url],.sheet input[type=password]{width:100%}
+</style>
+</head>
+<body>
+<main>
+  <div class="bar"><h1 class="grow">Scan</h1><button class="ghost" id="syncBtn" type="button">Sync</button><button class="ghost" id="setBtn" type="button" aria-label="Sync settings">⚙</button></div>
+  <p class="msg" id="syncMsg"></p>
+
+  <div class="cam" id="cam"><div class="off" id="camOff">Point the camera at the QR code in a handout’s footer.<br><br><button class="primary" id="camStart" type="button">Start camera</button></div><video id="video" playsinline muted hidden></video><div class="aim" id="aim" hidden></div></div>
+  <div class="bar">
+    <label class="btn ghost grow" style="cursor:pointer">Take a photo instead<input type="file" id="photo" accept="image/*" capture="environment" hidden></label>
+    <button class="ghost" id="camStop" type="button" hidden>Stop camera</button>
+  </div>
+  <div class="bar"><input type="text" id="manual" class="grow" placeholder="Or type a sheet ID: 601-LD-1205-S1" autocomplete="off" autocapitalize="characters" enterkeyhint="go"><button class="ghost" id="useManual" type="button">Use</button></div>
+  <p class="msg" id="scanMsg"></p>
+
+  <section class="idcard" id="form" hidden>
+    <div class="bigid" id="sid">—</div>
+    <div class="meta" id="sidMeta"></div>
+    <div class="lbl" style="margin-top:8px">Student</div>
+    <div class="codes" id="codes"></div>
+    <p class="hint" id="noCodes" hidden>No student codes yet. On the tablet, open Sync settings and tap “Share student codes”.</p>
+    <div class="row" style="margin-top:8px">
+      <div class="field"><label class="lbl" for="score">Score</label><input type="number" id="score" inputmode="decimal" step="any"></div>
+      <div class="field"><label class="lbl" for="outOf">Out of</label><input type="number" id="outOf" inputmode="decimal" step="any" value="10"></div>
+      <div class="field"><label class="lbl" for="date">Date</label><input type="date" id="date"></div>
+    </div>
+    <div class="field"><label class="lbl" for="notes">Notes</label><input type="text" id="notes" maxlength="300" placeholder="e.g. stuck going backward"></div>
+    <div class="bar" style="margin-top:6px"><button class="primary grow" id="save" type="button">Save</button><button class="ghost" id="cancel" type="button">Clear</button></div>
+  </section>
+
+  <section class="panel">
+    <div class="bar"><h2 class="grow">Records</h2><select id="filter" aria-label="Show student"><option value="">All students</option></select></div>
+    <div id="list"></div>
+    <p class="hint" id="empty">No records yet. Scan a sheet to start.</p>
+    <p class="hint">Saved on this device first, then synced. <span class="dot wait" style="display:inline-block;vertical-align:middle"></span> waiting to sync.</p>
+  </section>
+</main>
+<div class="toast" id="toast" hidden></div>
+<script src="../shared/classroom.js"></script>
+<script src="../shared/jsqr.js"></script>
+<script src="scan.js"></script>
+<script src="../shared/backup.js"></script>
+<script src="../shared/bundle.js"></script>
+<script src="../shared/version.js"></script>
+<script src="../shared/app.js"></script>
+</body>
+</html>

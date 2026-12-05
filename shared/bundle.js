@@ -1,4 +1,4 @@
-/* One backup for everything: classes, rooms, seating, calendar, bell schedule and laps (Setup); IEP goals,
+/* One backup for everything: classes, rooms, seating, calendar, bell schedule and laps (Setup); scanned sheet records (Scan); IEP goals,
    measurements, profiles, groups, activity log and accommodations (Home); lessons, period notes, to-dos,
    days off and absences (Planner).
    File name: classroom-YYYY-MM-DD-HHMM-<device>-<fingerprint>.txt. The fingerprint is a short hash of the contents,
@@ -6,7 +6,7 @@
    Restore merges: classes and rosters through Setup's matcher; everything else by id, newest edit wins;
    nothing on this tablet is deleted. The tablet's previous state is kept so the restore can be undone. */
 (function(){
-  const KEYS=['classroom.v1','iep.v1','activity.v1','accom.v1','day.v1'];
+  const KEYS=['classroom.v1','iep.v1','activity.v1','accom.v1','day.v1','scan.v1'];
   const LAST='backup.last', DEV='backup.device', UNDO='backup.undo', NAG_DAYS=7;
   const getJ=k=>{try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}};
   const setJ=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
@@ -62,6 +62,12 @@
     ['days','absent','notes','links'].forEach(k=>Object.keys(Z[k]||{}).forEach(id=>{if(Y[k][id]===undefined){Y[k][id]=Z[k][id];n++;}}));
     cur['day.v1']=Y; if(n) sum.push(plural(n,'planner change'));
   }
+  function mergeScan(cur,inc,sum){
+    const X=cur['scan.v1']||{}, Y=inc['scan.v1']||{}; X.records=X.records||{}; let n=0;
+    Object.values(Y.records||{}).forEach(r=>{if(r&&r.key&&((+r.updated||0)>((X.records[r.key]&&+X.records[r.key].updated)||0))){X.records[r.key]=r;n++;}});
+    X.codes=Array.isArray(X.codes)&&X.codes.length?X.codes:(Y.codes||[]); X.settings=X.settings&&X.settings.url?X.settings:(Y.settings||{});
+    cur['scan.v1']=X; if(n) sum.push(plural(n,'scanned sheet record'));
+  }
   // returns {ok, apply(), summary[]} without changing anything until apply() runs
   async function prepare(text){
     let raw; try{raw=JSON.parse(String(text).replace(/^﻿/,'').trim());}catch(e){return {ok:false,error:"This file isn't a readable backup. Nothing was changed."};}
@@ -77,7 +83,7 @@
         pl.summary.forEach(s=>{const l=s.lines.filter(x=>!/already match|No seat changes|Nothing to add|this tablet's copy is kept|Kept this tablet/i.test(x)); if(l.length) sum.push(s.title+': '+l.join('; '));});}
       else sum.push('Classes and rooms could not be read: '+p.error);
     }
-    mergeHome(next,raw.data,sum); mergeDay(next,raw.data,sum);
+    mergeHome(next,raw.data,sum); mergeDay(next,raw.data,sum); mergeScan(next,raw.data,sum);
     return {ok:true,meta:{exported:raw.exported,device:raw.device},summary:sum,apply(){
       try{setJ(UNDO,{at:Date.now(),data:cur.data,laps:Object.fromEntries(Object.keys(lapWrites).map(k=>[k,cur.laps[k]||null]))});}catch(e){}
       KEYS.forEach(k=>{if(next[k]!=null) setJ(k,next[k]);});
