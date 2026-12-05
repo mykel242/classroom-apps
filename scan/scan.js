@@ -69,6 +69,14 @@
     $('noCodes').hidden=list.length>0;
     $('codes').innerHTML=list.map(c=>`<button type="button" data-c="${esc(c.code)}" aria-pressed="${c.code===pick}">${esc(c.code)}${c.name?`<small>${esc(c.name.split(' ')[0])}</small>`:''}</button>`).join('');
   }
+  function addCode(){
+    const c=$('newCode').value.trim().toUpperCase(); if(!cur) return;
+    if(!/^[A-Z0-9\-]{1,12}$/.test(c)){toast('Codes use letters, numbers and dashes only. No names.'); return;}
+    if(!S.codes.some(x=>x.cls===cur.cls&&x.code===c)){S.codes.push({cls:cur.cls,code:c}); save(); sync(true,{codes:[{cls:cur.cls,code:c}]});}
+    $('newCode').value=''; pick=c; renderCodes();
+  }
+  $('addCode').addEventListener('click',addCode);
+  $('newCode').addEventListener('keydown',e=>{if(e.key==='Enter') addCode();});
   $('codes').addEventListener('click',e=>{const b=e.target.closest('button[data-c]'); if(!b) return; pick=b.dataset.c; renderCodes();});
   $('cancel').addEventListener('click',()=>{cur=null; pick=''; $('form').hidden=true; $('sid').classList.remove('has'); paused=false;});
   $('save').addEventListener('click',()=>{
@@ -161,11 +169,11 @@
     busy=true; $('syncBtn').disabled=true; msg($('syncMsg'),'Syncing…');
     try{
       const push=Object.values(S.records).filter(r=>r.pending).map(r=>{const o=Object.assign({},r); delete o.pending; return o;});
-      const j=await call(Object.assign({records:push},extra||{}));
+      const j=await call(Object.assign({records:push,codes:S.codes.filter(c=>c.cls&&c.code)},extra||{}));
       S=load(); // pick up anything saved while waiting
       push.forEach(p=>{const l=S.records[p.key]; if(l&&l.updated===p.updated) l.pending=false;});
       (j.records||[]).forEach(r=>{if(!r||!r.key) return; const l=S.records[r.key]; if(!l||(!l.pending&&(+r.updated||0)>=(+l.updated||0))) S.records[r.key]=Object.assign({},r,{updated:+r.updated||0,pending:false});});
-      if(Array.isArray(j.codes)) S.codes=j.codes.filter(c=>c&&c.code).map(c=>({cls:String(c.cls||''),code:String(c.code)}));
+      if(Array.isArray(j.codes)){const m=new Map(S.codes.map(c=>[c.cls+'|'+c.code,c])); j.codes.forEach(c=>{if(c&&c.code) m.set(String(c.cls||'')+'|'+c.code,{cls:String(c.cls||''),code:String(c.code)});}); S.codes=[...m.values()];}
       S.lastSync=Date.now(); save(); renderList(); if(cur) renderCodes();
       msg($('syncMsg'),'Synced '+new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}),'ok');
     }catch(e){msg($('syncMsg'),'Sync didn’t work: '+(e.message||'error')+'. Records stay saved here.','bad');}

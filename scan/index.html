@@ -25,7 +25,9 @@ main{gap:12px;max-width:640px}
 .codes button[aria-pressed=true] small{color:inherit}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row>.field{flex:1 1 120px;min-width:0}
 .field{display:flex;flex-direction:column;gap:4px}.lbl{font-weight:600;font-size:14px;color:var(--muted)}
-.field input{width:100%}
+.field input{width:100%;min-width:0}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
+.addcode{display:flex;gap:8px}.addcode input{width:110px}
 .rec{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 2px;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;border-radius:0;color:var(--fg);text-align:left;min-height:0;font-weight:400}
 .rec .t{flex:1;min-width:0}.rec .t b{display:block;font-size:15px;overflow-wrap:anywhere}.rec .t small{color:var(--muted);font-size:13px}
 .rec .sc{font:700 16px var(--mono);white-space:nowrap}
@@ -53,7 +55,8 @@ main{gap:12px;max-width:640px}
     <div class="meta" id="sidMeta"></div>
     <div class="lbl" style="margin-top:8px">Student</div>
     <div class="codes" id="codes"></div>
-    <p class="hint" id="noCodes" hidden>No student codes yet. On the tablet, open Sync settings and tap “Share student codes”.</p>
+    <p class="hint" id="noCodes" hidden>No student codes for this class yet. Share them from the tablet (⚙ › Share student codes), or add one here.</p>
+    <div class="addcode"><input type="text" id="newCode" placeholder="Add code" maxlength="12" autocomplete="off" autocapitalize="characters" enterkeyhint="done" aria-label="Add a student code"><button class="ghost" id="addCode" type="button">+ Add</button></div>
     <div class="row" style="margin-top:8px">
       <div class="field"><label class="lbl" for="score">Score</label><input type="number" id="score" inputmode="decimal" step="any"></div>
       <div class="field"><label class="lbl" for="outOf">Out of</label><input type="number" id="outOf" inputmode="decimal" step="any" value="10"></div>
