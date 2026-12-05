@@ -1,1 +1,1 @@
-window.APP_VERSION={n:61,built:'2026-12-05 12:38'};
+window.APP_VERSION={n:62,built:'2026-12-05 12:43'};
