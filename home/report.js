@@ -49,7 +49,7 @@ function buildReport(mon,ver,withText){
   const inWeek=d=>d>=mon&&d<=sun;
   const who=sid=>anon?codeFor(sid):nameAny(sid);
   // replace student names in free text with codes for the mentor version
-  const allStudents=Object.keys(D.classes).flatMap(c=>(D.classes[c].students||[]));
+  const allStudents=Object.keys(D.classes).flatMap(c=>(D.classes[c].students||[])).filter((s,i,a)=>a.findIndex(x=>x.id===s.id)===i);
   const scrub=txt=>{ if(!anon) return txt; let s=String(txt||'');
     allStudents.slice().sort((a,b)=>b.name.length-a.name.length).forEach(st=>{
       const parts=[st.name,...st.name.split(/\s+/).filter(p=>p.length>=2)];

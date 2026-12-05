@@ -306,6 +306,8 @@ $('sortLast').addEventListener('click',()=>sortBy(true));
 function removeStudent(id){
   fresh(); D.classes[cls].students=D.classes[cls].students.filter(x=>x.id!==id);
   Object.keys(D.charts).forEach(k=>{if(k.startsWith(cls+'|')){const ch=D.charts[k]; Object.keys(ch).forEach(s=>{if(ch[s]===id) delete ch[s];});}});
+  // gone from every class: remember the deletion so sync doesn't bring the student back
+  if(!Object.values(D.classes).some(c=>(c.students||[]).some(x=>x.id===id))){try{const S=JSON.parse(localStorage.getItem('scan.v1')||'{}'); S.gone=S.gone||{}; S.gone[id]=Date.now(); localStorage.setItem('scan.v1',JSON.stringify(S));}catch(e){}}
   commit(); renderStudents();
 }
 $('students').addEventListener('click',e=>{
@@ -319,7 +321,7 @@ $('students').addEventListener('click',e=>{
   if(e.target.closest('.nm')){
     const inp=document.createElement('input'); inp.type='text'; inp.value=stu.name; inp.enterKeyHint='done'; inp.setAttribute('aria-label','Rename '+stu.name);
     const nm=row.querySelector('.nm'); nm.replaceWith(inp); inp.focus(); inp.select();
-    const done=()=>{const v=inp.value.trim(); fresh(); const s2=findStu(id); if(s2&&v&&v!==s2.name){s2.name=v; commit();} renderStudents();};
+    const done=()=>{const v=inp.value.trim(); fresh(); const s2=findStu(id); if(s2&&v&&v!==s2.name){Object.values(D.classes).forEach(c=>(c.students||[]).forEach(x=>{if(x.id===id) x.name=v;})); commit();} renderStudents();};
     inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();inp.blur();} if(ev.key==='Escape'){inp.value=stu.name;inp.blur();}});
     inp.addEventListener('blur',done,{once:true});
   }
