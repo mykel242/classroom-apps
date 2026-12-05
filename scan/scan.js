@@ -33,6 +33,7 @@
     $('sid').textContent=r.sheetId;
     $('sidMeta').textContent=[r.cls&&'Class '+r.cls,cur.lesson,r.worksheet].filter(Boolean).join(' · ')+(old?' · already saved, editing':'');
     $('score').value=old?old.score:''; $('outOf').value=old?old.outOf:($('outOf').value||'10'); $('date').value=old?old.date:today(); $('notes').value=old?old.notes:'';
+    $('del').hidden=!old; $('del').textContent='Delete'; delArmed=false;
     $('formWrap').hidden=false; $('formWrap').firstChild.scrollTop=0; renderPicker(); msg($('scanMsg'),'');
     if(navigator.vibrate) try{navigator.vibrate(60);}catch(e){}
     return true;
@@ -53,6 +54,10 @@
   $('newCode').addEventListener('keydown',e=>{if(e.key==='Enter') quickAdd();});
   function closeForm(){cur=null; pick=''; $('formWrap').hidden=true; paused=false; lastAt=Date.now();}
   $('cancel').addEventListener('click',closeForm);
+  let delArmed=false;
+  $('del').addEventListener('click',()=>{ if(!cur) return;
+    if(!delArmed){delArmed=true; $('del').textContent='Sure?'; return;}
+    Sync.deleteRecords([cur.key]); toast('Deleted '+cur.sheetId); closeForm(); renderList(); Sync.run(); });
   $('formWrap').addEventListener('click',e=>{if(e.target===$('formWrap')) closeForm();});
   $('save').addEventListener('click',()=>{
     if(!cur) return; const p=People.byId(pick); if(!p){toast('Tap a student first'); return;}
@@ -124,12 +129,17 @@
     const codes=[...new Set(all.map(r=>r.shown).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
     f.innerHTML='<option value="">All students</option>'+codes.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join(''); f.value=codes.includes(keep)?keep:'';
     const list=all.filter(r=>!f.value||r.shown===f.value).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updated||0)-(a.updated||0));
-    $('empty').hidden=list.length>0;
+    $('empty').hidden=list.length>0; shownKeys=list.map(r=>r.key); bulkArmed=false;
+    $('bulk').hidden=!list.length; $('delShown').textContent=f.value?`Delete ${f.value}'s ${list.length} sheet${list.length>1?'s':''}`:`Delete all ${list.length} sheet${list.length>1?'s':''}`;
     $('list').innerHTML=list.slice(0,300).map(r=>`<button type="button" class="rec" data-k="${esc(r.key)}">
       <span class="t"><b>${esc(r.shown)} · ${esc(r.sheetId)}</b><small>${esc([r.date,r.lesson,r.worksheet].filter(Boolean).join(' · '))}${r.notes?' — '+esc(r.notes):''}</small></span>
       <span class="sc">${esc(r.score)}${r.outOf!==''&&r.outOf!=null?' / '+esc(r.outOf):''}${r.pending?'<em>not synced</em>':''}</span></button>`).join('');
   }
   $('filter').addEventListener('change',renderList);
+  let shownKeys=[], bulkArmed=false;
+  $('delShown').addEventListener('click',()=>{
+    if(!bulkArmed){bulkArmed=true; $('delShown').textContent='Tap again: delete '+shownKeys.length+' from this phone and the Sheet'; return;}
+    const n=Sync.deleteRecords(shownKeys); toast('Deleted '+n+' sheet'+(n===1?'':'s')); renderList(); Sync.run(); });
   $('list').addEventListener('click',e=>{const b=e.target.closest('.rec'); if(!b) return; const r=Sync.records().find(x=>x.key===b.dataset.k); if(!r) return;
     open(r.sheetId+'|'+(r.lesson||'')+'|'+(r.wsCode||''));});
 

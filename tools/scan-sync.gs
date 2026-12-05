@@ -6,7 +6,7 @@
 
 const TOKEN = 'CHANGE-ME-to-a-long-random-phrase';
 const REC_SHEET = 'Records', CODE_SHEET = 'Students';
-const REC_HEAD = ['Sheet ID', 'Date', 'Lesson', 'Student code', 'Score', 'Out of', 'Notes', 'Entered by', 'Class', 'Worksheet', 'Key', 'Updated', 'Student ID'];
+const REC_HEAD = ['Sheet ID', 'Date', 'Lesson', 'Student code', 'Score', 'Out of', 'Notes', 'Entered by', 'Class', 'Worksheet', 'Key', 'Updated', 'Student ID', 'Deleted'];
 const CODE_HEAD = ['Student code', 'Group', 'Notes (no names)', 'Class', 'Student ID', 'Updated', 'Deleted'];
 
 function doGet(e) { return handle_((e && e.parameter) || {}); }
@@ -48,7 +48,9 @@ function upsertRecords_(sh, list) {
     const key = str_(r.key, 80); if (!/^[A-Za-z0-9][A-Za-z0-9_\-]{2,79}$/.test(key)) return;
     const updated = +r.updated || Date.now();
     const row = [str_(r.sheetId, 40), str_(r.date, 10), str_(r.lesson, 60), str_(r.code, 12), str_(r.score, 8), str_(r.outOf, 8),
-      str_(r.notes, 300), str_(r.by, 24) || 'scan', str_(r.cls, 12), str_(r.worksheet, 40), key, updated, ID_.test(r.sid || '') ? r.sid : ''].map(safe_);
+      str_(r.notes, 300), str_(r.by, 24) || 'scan', str_(r.cls, 12), str_(r.worksheet, 40), key, updated, ID_.test(r.sid || '') ? r.sid : '', ''].map(safe_);
+    // a deleted sheet keeps only its key and a mark, so every device drops it
+    if (r.deleted) { for (let i = 0; i < row.length; i++) if (i < 10) row[i] = ''; row[13] = 'yes'; }
     row[11] = updated;
     const hit = at[key];
     if (hit) { if (updated > hit.updated) { sh.getRange(hit.row, 1, 1, row.length).setValues([row]); n++; } }
@@ -58,10 +60,10 @@ function upsertRecords_(sh, list) {
 }
 function readRecords_(sh) {
   const last = sh.getLastRow(); if (last < 2) return [];
-  return sh.getRange(2, 1, last - 1, 13).getValues().filter(r => r[10]).map(r => ({
+  return sh.getRange(2, 1, last - 1, 14).getValues().filter(r => r[10]).map(r => ({
     sheetId: String(r[0]), date: r[1] instanceof Date ? Utilities.formatDate(r[1], Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(r[1]),
     lesson: String(r[2]), code: String(r[3]), score: String(r[4]), outOf: String(r[5]), notes: String(r[6]), by: String(r[7]),
-    cls: String(r[8]), worksheet: String(r[9]), key: String(r[10]), updated: +r[11] || 0, sid: String(r[12] || '') }));
+    cls: String(r[8]), worksheet: String(r[9]), key: String(r[10]), updated: +r[11] || 0, sid: String(r[12] || ''), deleted: String(r[13]) === 'yes' }));
 }
 // one row per student ID; newest update wins; deletions are kept as a mark so every device removes the student
 function upsertStudents_(sh, list) {
