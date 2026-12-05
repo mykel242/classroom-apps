@@ -39,6 +39,7 @@
 .editbanner button{min-height:40px;background:var(--onaccent);color:var(--accent);border:0}
 .stage{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
 #seats{flex:1;min-height:0}
+#seats.seats-grid{grid-auto-rows:minmax(48px,1fr);overflow:auto}
 .dock{display:flex;flex-direction:column;gap:8px}
 .tally{display:flex;gap:6px;font:600 15px var(--sans);font-variant-numeric:tabular-nums}
 .tally button{flex:1;min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 10px;display:flex;justify-content:space-between;align-items:baseline;color:var(--fg);font:600 15px var(--sans)}
@@ -267,6 +268,8 @@ function render(){
   $('mEdit').disabled=lk;
   $('backcur').hidden=!hist; $('backcur').textContent=past?'‹ Today':'‹ Current';
   $('newlap').disabled=past;
+  // locked earlier lap: the lap chip already shows its question, so keep the bar to one row and the seats full size
+  $('q').hidden=lk; $('newlap').hidden=lk;
   $('confirmtxt').textContent='Clear all laps for '+(past?nice(day):'today')+'?';
   if(document.activeElement!==$('q')) $('q').value=l.q;
   cells.forEach(({seat,el})=>{
