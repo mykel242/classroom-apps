@@ -56,12 +56,11 @@
     const r=parse(raw); if(!r){msg($('scanMsg'),'That doesn’t look like a sheet ID.','bad'); return false;}
     const old=S.records[r.key]; cur=Object.assign({},r,old?{lesson:old.lesson||r.lesson}:{});
     pick=old?old.code:'';
-    $('sid').textContent=r.sheetId; $('sid').classList.add('has');
+    $('sid').textContent=r.sheetId;
     $('sidMeta').textContent=[r.cls&&'Class '+r.cls,cur.lesson,r.worksheet].filter(Boolean).join(' · ')+(old?' · already saved, editing':'');
     $('score').value=old?old.score:''; $('outOf').value=old?old.outOf:($('outOf').value||'10'); $('date').value=old?old.date:today(); $('notes').value=old?old.notes:'';
-    $('form').hidden=false; renderCodes(); msg($('scanMsg'),'Got it: '+r.sheetId,'ok');
+    $('formWrap').hidden=false; $('formWrap').firstChild.scrollTop=0; renderCodes(); msg($('scanMsg'),'');
     if(navigator.vibrate) try{navigator.vibrate(60);}catch(e){}
-    $('form').scrollIntoView({behavior:'smooth',block:'start'});
     return true;
   }
   function renderCodes(){
@@ -78,29 +77,31 @@
   $('addCode').addEventListener('click',addCode);
   $('newCode').addEventListener('keydown',e=>{if(e.key==='Enter') addCode();});
   $('codes').addEventListener('click',e=>{const b=e.target.closest('button[data-c]'); if(!b) return; pick=b.dataset.c; renderCodes();});
-  $('cancel').addEventListener('click',()=>{cur=null; pick=''; $('form').hidden=true; $('sid').classList.remove('has'); paused=false;});
+  function closeForm(){cur=null; pick=''; $('formWrap').hidden=true; paused=false; lastAt=Date.now();}
+  $('cancel').addEventListener('click',closeForm);
+  $('formWrap').addEventListener('click',e=>{if(e.target===$('formWrap')) closeForm();});
   $('save').addEventListener('click',()=>{
     if(!cur) return; if(!pick){toast('Tap a student code first'); return;}
     const rec={key:cur.key,sheetId:cur.sheetId,cls:cur.cls,lesson:cur.lesson,worksheet:cur.worksheet,wsCode:cur.wsCode,date:$('date').value||today(),
       code:pick,score:$('score').value.trim().slice(0,8),outOf:$('outOf').value.trim().slice(0,8),notes:$('notes').value.trim().slice(0,300),by:device(),updated:Date.now(),pending:true};
-    S.records[rec.key]=rec; save(); toast('Saved '+rec.sheetId+' → '+rec.code);
-    cur=null; pick=''; $('form').hidden=true; paused=false; renderList(); sync(true);
+    S.records[rec.key]=rec; save(); status(); toast('Saved '+rec.sheetId+' → '+rec.code);
+    closeForm(); renderList(); sync(true);
   });
 
   // ---- camera: built-in detector where the browser has one (Chrome on Android), jsQR otherwise (iPhone)
-  let stream=null, timer=0, paused=false, detector=null;
+  let stream=null, timer=0, paused=false, detector=null, lastText='', lastAt=0;
   const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d',{willReadFrequently:true});
   async function startCam(){
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg($('scanMsg'),'This browser can’t use the camera here. Take a photo instead.','bad'); return;}
     try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}},audio:false});}
     catch(e){msg($('scanMsg'),'Camera blocked. Allow camera access for this app, or take a photo instead.','bad'); return;}
-    const v=$('video'); v.srcObject=stream; v.hidden=false; $('aim').hidden=false; $('camOff').hidden=true; $('camStop').hidden=false;
+    const v=$('video'); v.srcObject=stream; v.hidden=false; $('aim').hidden=false; $('camStart').hidden=true; $('camStop').hidden=false;
     try{await v.play();}catch(e){}
     if('BarcodeDetector' in window){try{const f=await BarcodeDetector.getSupportedFormats(); if(f.includes('qr_code')) detector=new BarcodeDetector({formats:['qr_code']});}catch(e){detector=null;}}
     loop();
   }
   function stopCam(){clearTimeout(timer); if(stream) stream.getTracks().forEach(t=>t.stop()); stream=null;
-    $('video').hidden=true; $('aim').hidden=true; $('camOff').hidden=false; $('camStop').hidden=true;}
+    $('video').hidden=true; $('aim').hidden=true; $('camStart').hidden=false; $('camStop').hidden=true;}
   async function loop(){
     if(!stream) return;
     const v=$('video');
@@ -111,7 +112,8 @@
         else if(window.jsQR){const w=Math.min(960,v.videoWidth), h=Math.round(v.videoHeight*w/v.videoWidth); canvas.width=w; canvas.height=h;
           ctx.drawImage(v,0,0,w,h); const r=jsQR(ctx.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'dontInvert'}); if(r) text=r.data;}
       }catch(e){}
-      if(text&&open(text)) paused=true;
+      // the sheet just saved is often still in view: ignore the same code for a few seconds
+      if(text&&!(text===lastText&&Date.now()-lastAt<4000)&&open(text)){paused=true; lastText=text;}
     }
     timer=setTimeout(loop,paused?500:180);
   }
@@ -149,24 +151,37 @@
     f.innerHTML='<option value="">All students</option>'+codes.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join(''); f.value=codes.includes(keep)?keep:'';
     const list=all.filter(r=>!f.value||r.code===f.value).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updated||0)-(a.updated||0));
     $('empty').hidden=list.length>0;
-    $('list').innerHTML=list.slice(0,300).map(r=>`<button type="button" class="rec" data-k="${esc(r.key)}"><span class="dot${r.pending?' wait':''}" title="${r.pending?'Waiting to sync':'Synced'}"></span>
+    $('list').innerHTML=list.slice(0,300).map(r=>`<button type="button" class="rec" data-k="${esc(r.key)}">
       <span class="t"><b>${esc(r.code)} · ${esc(r.sheetId)}</b><small>${esc([r.date,r.lesson,r.worksheet].filter(Boolean).join(' · '))}${r.notes?' — '+esc(r.notes):''}</small></span>
-      <span class="sc">${esc(r.score)}${r.outOf!==''&&r.outOf!=null?' / '+esc(r.outOf):''}</span></button>`).join('');
+      <span class="sc">${esc(r.score)}${r.outOf!==''&&r.outOf!=null?' / '+esc(r.outOf):''}${r.pending?'<em>not synced</em>':''}</span></button>`).join('');
   }
   $('filter').addEventListener('change',renderList);
   $('list').addEventListener('click',e=>{const b=e.target.closest('.rec'); if(!b) return; const r=S.records[b.dataset.k]; if(!r) return;
     open(r.sheetId+'|'+(r.lesson||'')+'|'+(r.wsCode||''));});
 
   // ---- sync with the Google Sheet (tools/scan-sync.gs)
-  let busy=false;
+  let busy=false, lastErr='';
+  const hm=t=>new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+  function status(){
+    const n=Object.values(S.records).filter(r=>r.pending).length, b=$('status');
+    let cls='', t;
+    if(busy){t='Syncing…';}
+    else if(!S.settings.url||!S.settings.token){cls='wait'; t='Sync not set up · tap to set up';}
+    else if(lastErr){cls='bad'; t=(n?n+' not synced · ':'')+lastErr;}
+    else if(!navigator.onLine){cls='wait'; t='Offline'+(n?' · '+n+' waiting':'');}
+    else if(n){cls='wait'; t=n+' not synced · tap to sync';}
+    else if(!S.lastSync){cls='wait'; t='Not synced yet · tap to sync';}
+    else{cls='ok'; t='All synced · '+hm(S.lastSync);}
+    b.className='status '+cls; $('statusText').textContent=t;
+  }
   async function call(body){
     const res=await fetch(S.settings.url,{method:'POST',body:JSON.stringify(Object.assign({token:S.settings.token},body)),redirect:'follow'});
     const j=await res.json(); if(!j||!j.ok) throw new Error((j&&j.error)||'sync failed'); return j;
   }
   async function sync(quiet,extra){
     if(busy) return; if(!S.settings.url||!S.settings.token){ if(!quiet) settings(); return; }
-    if(!navigator.onLine){msg($('syncMsg'),'Offline: saved here, will sync later.'); return;}
-    busy=true; $('syncBtn').disabled=true; msg($('syncMsg'),'Syncing…');
+    if(!navigator.onLine){status(); return;}
+    busy=true; status();
     try{
       const push=Object.values(S.records).filter(r=>r.pending).map(r=>{const o=Object.assign({},r); delete o.pending; return o;});
       const j=await call(Object.assign({records:push,codes:S.codes.filter(c=>c.cls&&c.code)},extra||{}));
@@ -175,12 +190,12 @@
       (j.records||[]).forEach(r=>{if(!r||!r.key) return; const l=S.records[r.key]; if(!l||(!l.pending&&(+r.updated||0)>=(+l.updated||0))) S.records[r.key]=Object.assign({},r,{updated:+r.updated||0,pending:false});});
       if(Array.isArray(j.codes)){const m=new Map(S.codes.map(c=>[c.cls+'|'+c.code,c])); j.codes.forEach(c=>{if(c&&c.code) m.set(String(c.cls||'')+'|'+c.code,{cls:String(c.cls||''),code:String(c.code)});}); S.codes=[...m.values()];}
       S.lastSync=Date.now(); save(); renderList(); if(cur) renderCodes();
-      msg($('syncMsg'),'Synced '+new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}),'ok');
-    }catch(e){msg($('syncMsg'),'Sync didn’t work: '+(e.message||'error')+'. Records stay saved here.','bad');}
-    finally{busy=false; $('syncBtn').disabled=false;}
+      lastErr='';
+    }catch(e){lastErr='Sync failed: '+(e.message||'error');}
+    finally{busy=false; status();}
   }
-  $('syncBtn').addEventListener('click',()=>sync(false));
-  addEventListener('online',()=>sync(true));
+  $('status').addEventListener('click',()=>sync(false));
+  addEventListener('online',()=>sync(true)); addEventListener('offline',status);
 
   function settings(){
     let w=$('setWrap'); if(!w){w=document.createElement('div'); w.id='setWrap'; w.className='scrim'; w.innerHTML='<div class="sheet" role="dialog"></div>';
@@ -204,7 +219,7 @@
   $('setBtn').addEventListener('click',settings);
 
   $('date').value=today(); renderList();
-  if(S.lastSync) msg($('syncMsg'),'Last sync '+new Date(S.lastSync).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}));
-  if(Object.values(S.records).some(r=>r.pending)) sync(true);
+  status();
+  if(S.settings.url&&S.settings.token) sync(true);
   window.ScanApp={parse,open,state:()=>S};
 })();
